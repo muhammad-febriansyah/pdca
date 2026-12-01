@@ -9,6 +9,8 @@ class IssueLog
 {
     private const int LIMIT = 200;
 
+    private const int MESSAGE_LIMIT = 255;
+
     /** @var list<array{level: string, sheet: string, row_number: int|null, column_name: string|null, message: string}> */
     private array $issues = [];
 
@@ -51,7 +53,7 @@ class IssueLog
             'sheet' => $sheet,
             'row_number' => $row,
             'column_name' => $column,
-            'message' => $message,
+            'message' => mb_substr($message, 0, self::MESSAGE_LIMIT),
         ];
     }
 }

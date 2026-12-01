@@ -18,7 +18,7 @@ export function ContactFields({
         <>
             <TextField
                 id="phone"
-                label="Phone"
+                label="Telepon"
                 type="tel"
                 placeholder="Contoh: 0812 3456 7890"
                 autoComplete="tel"
@@ -27,7 +27,7 @@ export function ContactFields({
                 onChange={(event) => onChange('phone', event.target.value)}
                 error={errors.phone}
             />
-            <FormField id="address" label="Address" error={errors.address}>
+            <FormField id="address" label="Alamat" error={errors.address}>
                 <Textarea
                     id="address"
                     placeholder="Jalan, nomor, kota, kode pos"

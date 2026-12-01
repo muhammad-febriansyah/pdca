@@ -2,8 +2,11 @@
 
 namespace App\Models;
 
+use App\Enums\Month;
 use Database\Factories\MasterFinanceFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Attributes\Scope;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -101,6 +104,23 @@ class MasterFinance extends Model
     use HasFactory;
 
     public $timestamps = false;
+
+    /**
+     * Rows that hold at least one number; the others are only headings.
+     *
+     * @param  Builder<$this>  $query
+     */
+    #[Scope]
+    protected function withFigures(Builder $query): void
+    {
+        $query->where(function (Builder $query): void {
+            $query->whereNotNull('target_yearly');
+
+            foreach (Month::cases() as $month) {
+                $query->orWhereNotNull("{$month->value}_target")->orWhereNotNull("{$month->value}_actual");
+            }
+        });
+    }
 
     /**
      * @return BelongsTo<Import, $this>

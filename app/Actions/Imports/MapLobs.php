@@ -19,6 +19,10 @@ class MapLobs
 
     private const int PALETTE_SIZE = 8;
 
+    private const int CODE_LIMIT = 50;
+
+    private const int LAST_POSITION = 255;
+
     public function handle(Import $import, IssueLog $issues): void
     {
         $this->mapFinance($import, $issues);
@@ -31,7 +35,7 @@ class MapLobs
         $lobs = $this->lobs();
 
         $labels = $import->finances()
-            ->whereNotNull('target_yearly')
+            ->withFigures()
             ->distinct()
             ->pluck('list');
 
@@ -49,6 +53,12 @@ class MapLobs
             }
 
             if (isset($known[mb_strtolower($label)])) {
+                continue;
+            }
+
+            if (mb_strlen($code) > self::CODE_LIMIT) {
+                $issues->warning(ImportWorkbook::FINANCE_SHEET, 'Nama LOB "'.mb_substr($code, 0, self::CODE_LIMIT).'…" terlalu panjang, jadi tidak dipetakan.', column: 'List');
+
                 continue;
             }
 
@@ -113,7 +123,7 @@ class MapLobs
             'code' => $code,
             'name' => $code,
             'color' => 'chart-'.(($order - 1) % self::PALETTE_SIZE + 1),
-            'sort_order' => $order,
+            'sort_order' => min($order, self::LAST_POSITION),
         ]);
     }
 

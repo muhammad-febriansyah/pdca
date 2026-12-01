@@ -160,7 +160,7 @@ export default function LobMappings({ tab, unmapped, lobs, mappings }: Props) {
             </SectionCard>
             <Card>
                 <CardContent>
-                    <Tabs defaultValue={tab} className="gap-5">
+                    <Tabs key={tab} defaultValue={tab} className="gap-5">
                         <TabsList aria-label="Data">
                             <TabsTrigger value="mappings">Mapping</TabsTrigger>
                             <TabsTrigger value="lobs">Daftar LOB</TabsTrigger>

@@ -14,7 +14,7 @@ class LobPerformanceController extends Controller
 {
     public function __invoke(Request $request, DashboardData $data): Response
     {
-        $filter = DashboardFilter::fromRequest($request, $data->years());
+        $filter = DashboardFilter::fromRequest($request, $data);
 
         return Inertia::render('lob-performance', [
             'filter' => $this->filterProps($filter, $data),
@@ -47,7 +47,7 @@ class LobPerformanceController extends Controller
             return [
                 'values' => $values,
                 'change' => $this->change($data, $values),
-                'achievement' => $data->ratio(
+                'achievement' => $data->achievement(
                     $data->total($names, $last, $filter->month),
                     $data->total($names, $last, $filter->month, 'target'),
                 ),

@@ -3,6 +3,7 @@ import { ChartLine } from 'lucide-react';
 import { TrendChart } from '@/components/charts';
 import { DashboardFilters } from '@/components/dashboard-filters';
 import { EmptyState } from '@/components/empty-state';
+import { MissingDataAlert } from '@/components/missing-data-alert';
 import { NoDataCard } from '@/components/no-data-card';
 import { PageHeader } from '@/components/page-header';
 import { ReportSkeleton } from '@/components/report-skeleton';
@@ -64,6 +65,7 @@ export default function Trends({ filter, hasData, lobs, lob, report }: Props) {
                     />
                 }
             />
+            <MissingDataAlert filter={filter} />
             {hasData ? (
                 <>
                     <Card>

@@ -157,11 +157,43 @@ class DashboardData
         return $value === null || $base === null || $base === 0.0 ? null : $value / $base;
     }
 
+    /**
+     * Measured against the size of the base, so a loss that shrinks counts as growth.
+     */
     public function growth(int|float|null $from, int|float|null $to): ?float
     {
-        $ratio = $this->ratio($to, $from);
+        return $from === null || $to === null || (float) $from === 0.0 ? null : ($to - $from) / abs($from);
+    }
 
-        return $ratio === null ? null : $ratio - 1;
+    /**
+     * Share of the target that was reached. It has no meaning for a target of zero or less.
+     */
+    public function achievement(?float $actual, ?float $target): ?float
+    {
+        return $target !== null && $target > 0 ? $this->ratio($actual, $target) : null;
+    }
+
+    /**
+     * Months without company revenue. A zero means the month has not been filled in yet.
+     *
+     * @return list<Month>
+     */
+    public function missingMonths(int $year): array
+    {
+        return array_values(array_filter(
+            Month::cases(),
+            fn (Month $month) => (float) $this->value([self::REVENUE], $year, $month) === 0.0,
+        ));
+    }
+
+    /**
+     * The last month of a year that has figures.
+     */
+    public function lastMonth(int $year): ?Month
+    {
+        $missing = $this->missingMonths($year);
+
+        return array_find(array_reverse(Month::cases()), fn (Month $month) => ! in_array($month, $missing, true));
     }
 
     /**

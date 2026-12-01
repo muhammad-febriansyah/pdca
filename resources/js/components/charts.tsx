@@ -195,7 +195,7 @@ export function AchievementRing({
                 stroke: { lineCap: 'round' },
                 plotOptions: {
                     radialBar: {
-                        hollow: { size: '62%' },
+                        hollow: { size: '70%' },
                         track: {
                             background: cssColor('secondary'),
                             margin: 0,
@@ -204,10 +204,10 @@ export function AchievementRing({
                             name: { show: false },
                             value: {
                                 offsetY: 4,
-                                fontSize: '12px',
+                                fontSize: '10px',
                                 fontWeight: 600,
                                 color: cssColor('foreground'),
-                                formatter: () => formatPercent(value, 0),
+                                formatter: () => formatPercent(value),
                             },
                         },
                     },

@@ -21,7 +21,10 @@ export function ChangeBadge({
             ? `${formatNumber(Math.abs(value) * 100, 2)} pp`
             : formatPercent(Math.abs(value));
 
-    if (Math.abs(value) < 1e-9) {
+    // Judged as shown: "pp" has two decimals, a percentage has one.
+    const smallest = unit === 'point' ? 0.00005 : 0.0005;
+
+    if (Math.abs(value) < smallest) {
         return (
             <Badge variant="muted">
                 <Minus /> Tetap

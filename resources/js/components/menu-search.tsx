@@ -45,7 +45,7 @@ export function MenuSearch() {
         <>
             <Button
                 variant="secondary"
-                className="justify-start font-normal text-muted-foreground max-md:size-11 max-md:justify-center max-md:bg-transparent max-md:px-0 md:w-72"
+                className="justify-start font-normal text-muted-foreground max-md:size-11 max-md:justify-center max-md:bg-transparent max-md:px-0 md:w-full md:max-w-72 md:min-w-0 md:shrink"
                 aria-label="Cari menu"
                 onClick={() => setIsOpen(true)}
             >

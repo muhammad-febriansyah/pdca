@@ -10,14 +10,15 @@ test('finance shows one row per year and month of the chosen label', function ()
     $import = Import::factory()->active()->create();
     MasterFinance::factory()->for($import)->create(['list' => 'Cashflow', 'tahun' => 2025]);
     MasterFinance::factory()->for($import)->create(['list' => 'Cashflow', 'tahun' => 2026]);
-    MasterFinance::factory()->for($import)->create(['list' => 'Judul saja', 'target_yearly' => null]);
+    MasterFinance::factory()->for($import)->create(['list' => 'Tanpa target tahunan', 'row_number' => 90, 'target_yearly' => null]);
+    MasterFinance::factory()->for($import)->create(['list' => 'Judul saja', 'target_yearly' => null, 'januari_target' => null, 'januari_actual' => null]);
 
     $this->actingAs(User::factory()->create())
         ->get(route('details.index', ['list' => 'Cashflow']))
         ->assertInertia(fn (Assert $page) => $page->loadDeferredProps(fn (Assert $reload) => $reload
             ->where('finance.list', 'Cashflow')
             ->where('finance.isMoney', false)
-            ->where('finance.labels', ['Cashflow'])
+            ->where('finance.labels', ['Cashflow', 'Tanpa target tahunan'])
             ->has('finance.rows', 24)
             ->where('finance.rows.0.month', 'Januari')));
 });
@@ -126,4 +127,14 @@ test('the finance export follows the chosen label and year', function () {
 
     expect(substr_count(trim($csv), "\n"))->toBe(12)
         ->and($csv)->toContain('2026')->not->toContain(';2025;');
+});
+
+test('the finance export follows the search', function () {
+    MasterFinance::factory()->for(Import::factory()->active())->create(['list' => 'Cashflow']);
+
+    $csv = $this->actingAs(User::factory()->create())
+        ->get(route('details.export', ['tab' => 'finance', 'list' => 'Cashflow', 'search' => 'MARET']))
+        ->streamedContent();
+
+    expect(substr_count(trim($csv), "\n"))->toBe(1)->and($csv)->toContain('Maret');
 });

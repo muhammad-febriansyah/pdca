@@ -4,6 +4,7 @@ use App\Enums\ImportStatus;
 use App\Jobs\ProcessImport;
 use App\Models\Import;
 use App\Models\ImportIssue;
+use App\Models\MasterFinance;
 use App\Models\User;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Cache;
@@ -108,6 +109,19 @@ test('a job that stops unexpectedly cleans up after itself', function () {
 
     expect($import->refresh()->status)->toBe(ImportStatus::Failed)
         ->and($import->issues->sole()->message)->not->toContain('rahasia internal');
+
+    Storage::disk('local')->assertMissing('imports/data.xlsx');
+});
+
+test('a job that stops after its data went live keeps that data', function () {
+    Storage::disk('local')->put('imports/data.xlsx', 'isi');
+    $import = Import::factory()->active()->create(['file_path' => 'imports/data.xlsx']);
+    MasterFinance::factory()->for($import)->create();
+
+    (new ProcessImport($import))->failed(new RuntimeException('waktu habis'));
+
+    expect($import->refresh()->status)->toBe(ImportStatus::Active)
+        ->and($import->finances()->count())->toBe(1);
 
     Storage::disk('local')->assertMissing('imports/data.xlsx');
 });

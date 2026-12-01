@@ -311,7 +311,22 @@ export function DataTable<T extends object>(props: Props<T>) {
                 </div>
             )}
 
-            {shownIds.length === 0 ? (
+            {shownIds.length === 0 && total > 0 ? (
+                <EmptyState
+                    icon={SearchX}
+                    title="Halaman ini kosong"
+                    description={`Data hanya sampai halaman ${formatNumber(lastPage)}.`}
+                    action={
+                        <Button
+                            variant="secondary"
+                            size="sm"
+                            onClick={() => goTo(1)}
+                        >
+                            Ke halaman pertama
+                        </Button>
+                    }
+                />
+            ) : shownIds.length === 0 ? (
                 <EmptyState
                     icon={SearchX}
                     title={
@@ -526,13 +541,24 @@ function SearchField({
 }) {
     const [text, setText] = useState(value);
     const [lastValue, setLastValue] = useState(value);
+    const [sent, setSent] = useState(value);
     const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
+    const latest = useRef(onChange);
 
-    // Follow changes made elsewhere, such as "clear all filters".
+    // Follow changes made elsewhere, such as "clear all filters", but never
+    // overwrite what is being typed with the answer to an earlier keyword.
     if (value !== lastValue) {
         setLastValue(value);
-        setText(value);
+
+        if (value.trim() !== sent.trim()) {
+            setSent(value);
+            setText(value);
+        }
     }
+
+    useEffect(() => {
+        latest.current = onChange;
+    });
 
     useEffect(() => () => clearTimeout(timer.current), []);
 
@@ -550,7 +576,10 @@ function SearchField({
                     const next = event.target.value;
                     setText(next);
                     clearTimeout(timer.current);
-                    timer.current = setTimeout(() => onChange(next), 300);
+                    timer.current = setTimeout(() => {
+                        setSent(next);
+                        latest.current(next);
+                    }, 300);
                 }}
             />
         </InputGroup>

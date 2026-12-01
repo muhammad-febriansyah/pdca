@@ -14,7 +14,7 @@ class DashboardController extends Controller
 {
     public function __invoke(Request $request, DashboardData $data): Response
     {
-        $filter = DashboardFilter::fromRequest($request, $data->years());
+        $filter = DashboardFilter::fromRequest($request, $data);
 
         return Inertia::render('dashboard', [
             'filter' => $this->filterProps($filter, $data),
@@ -64,7 +64,7 @@ class DashboardController extends Controller
             'name' => $name,
             'value' => $current,
             'target' => $target,
-            'achievement' => $target === null ? null : $data->ratio($current, $target),
+            'achievement' => $data->achievement($current, $target),
             'change' => match (true) {
                 $first === $last => null,
                 $isCost => $current === null || $base === null ? null : $current - $base,

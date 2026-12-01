@@ -30,11 +30,11 @@ export function AppTopbar() {
 
     return (
         <header className="sticky top-0 z-10 flex h-16 shrink-0 items-center justify-between gap-3 border-b bg-sidebar px-4 md:px-8">
-            <div className="flex items-center gap-2">
+            <div className="flex min-w-0 flex-1 items-center gap-2">
                 <SidebarTrigger className="-ml-2 size-11" />
                 <MenuSearch />
             </div>
-            <div className="flex items-center gap-1">
+            <div className="flex shrink-0 items-center gap-1">
                 <NotificationSheet />
                 <DropdownMenu>
                     <DropdownMenuTrigger asChild>

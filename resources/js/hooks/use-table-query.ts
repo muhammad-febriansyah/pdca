@@ -1,5 +1,5 @@
 import { router } from '@inertiajs/react';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import type { TableFilters } from '@/types/table';
 
 type Params = Record<string, string | number | undefined>;
@@ -14,13 +14,13 @@ export function useTableQuery(
     extra: Params = {},
 ) {
     const [isLoading, setIsLoading] = useState(false);
+    const pending = useRef<Params | null>(null);
     const { perPage, ...rest } = filters;
 
     const visit = (changes: Params) => {
+        // A change made before the previous one was answered builds on it.
         const query: Params = {
-            ...extra,
-            ...rest,
-            per_page: perPage,
+            ...(pending.current ?? { ...extra, ...rest, per_page: perPage }),
             page: 1,
             ...changes,
         };
@@ -31,6 +31,8 @@ export function useTableQuery(
             }
         }
 
+        pending.current = query;
+
         router.get(
             window.location.pathname,
             query as Record<string, string | number>,
@@ -40,7 +42,12 @@ export function useTableQuery(
                 preserveScroll: true,
                 replace: true,
                 onStart: () => setIsLoading(true),
-                onFinish: () => setIsLoading(false),
+                onFinish: () => {
+                    if (pending.current === query) {
+                        pending.current = null;
+                        setIsLoading(false);
+                    }
+                },
             },
         );
     };

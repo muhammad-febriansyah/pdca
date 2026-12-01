@@ -263,7 +263,12 @@ function FinanceTable({ finance }: { finance: Finance }) {
             }}
             actions={
                 <ExportButton
-                    query={{ tab: 'finance', list: finance.list, years: year }}
+                    query={{
+                        tab: 'finance',
+                        list: finance.list,
+                        years: year,
+                        search,
+                    }}
                 />
             }
         />

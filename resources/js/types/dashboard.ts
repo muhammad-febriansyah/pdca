@@ -2,6 +2,8 @@ export type Filter = {
     years: number[];
     month: number;
     availableYears: number[];
+    /** Selected months that have no figures yet. */
+    missing: { year: number; months: number[] }[];
 };
 
 export type YearSeries = { year: number; values: (number | null)[] };

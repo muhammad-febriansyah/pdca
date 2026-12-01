@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Actions\Dashboard\DashboardData;
 use App\Actions\Dashboard\DashboardFilter;
+use App\Enums\Month;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
@@ -12,7 +13,7 @@ use Inertia\Inertia;
 abstract class Controller
 {
     /**
-     * @return array{years: list<int>, month: int, availableYears: list<int>}
+     * @return array{years: list<int>, month: int, availableYears: list<int>, missing: list<array{year: int, months: list<int>}>}
      */
     protected function filterProps(DashboardFilter $filter, DashboardData $data): array
     {
@@ -20,7 +21,26 @@ abstract class Controller
             'years' => $filter->years,
             'month' => $filter->month->number(),
             'availableYears' => $data->years(),
+            'missing' => $this->missingMonths($filter, $data),
         ];
+    }
+
+    /**
+     * Selected months that have no figures yet, which makes totals incomplete.
+     *
+     * @return list<array{year: int, months: list<int>}>
+     */
+    private function missingMonths(DashboardFilter $filter, DashboardData $data): array
+    {
+        $missing = array_map(fn (int $year) => [
+            'year' => $year,
+            'months' => array_values(array_filter(
+                array_map(fn (Month $month) => $month->number(), $data->missingMonths($year)),
+                fn (int $month) => $month <= $filter->month->number(),
+            )),
+        ], $filter->years);
+
+        return array_values(array_filter($missing, fn (array $item) => $item['months'] !== []));
     }
 
     protected function toast(string $message, string $type = 'success'): void

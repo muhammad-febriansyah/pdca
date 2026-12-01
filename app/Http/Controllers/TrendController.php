@@ -14,7 +14,7 @@ class TrendController extends Controller
 {
     public function __invoke(Request $request, DashboardData $data): Response
     {
-        $filter = DashboardFilter::fromRequest($request, $data->years());
+        $filter = DashboardFilter::fromRequest($request, $data);
         $lob = $data->lobs()->firstWhere('id', $request->integer('lob'));
 
         return Inertia::render('trends', [

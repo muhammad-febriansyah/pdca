@@ -506,8 +506,11 @@ function ReportDialog({ report }: { report: Report }) {
                 setIsOpen(open);
 
                 if (!open) {
+                    const url = new URL(window.location.href);
+                    url.searchParams.delete('report');
+
                     router.replace({
-                        url: index.url(),
+                        url: url.pathname + url.search,
                         props: (props) => ({ ...props, report: null }),
                         preserveScroll: true,
                         preserveState: true,

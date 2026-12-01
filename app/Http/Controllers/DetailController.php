@@ -75,7 +75,7 @@ class DetailController extends Controller
      */
     private function finance(Import $import, Request $request): array
     {
-        $labels = $import->finances()->whereNotNull('target_yearly')->orderBy('row_number')->get(['list'])->pluck('list')->unique()->values();
+        $labels = $import->finances()->withFigures()->orderBy('row_number')->get(['list'])->pluck('list')->unique()->values();
         $list = $this->financeLabel($import, $request);
 
         return [
@@ -90,7 +90,7 @@ class DetailController extends Controller
     {
         $list = $request->string('list')->value();
 
-        return $import->finances()->where('list', $list)->whereNotNull('target_yearly')->exists() ? $list : DashboardData::REVENUE;
+        return $import->finances()->where('list', $list)->withFigures()->exists() ? $list : DashboardData::REVENUE;
     }
 
     /**
@@ -285,13 +285,16 @@ class DetailController extends Controller
     private function financeCsv(Import $import, Request $request): iterable
     {
         $years = array_filter(array_map(intval(...), explode(',', $request->string('years')->value())));
+        $keyword = mb_strtolower($request->string('search')->value());
 
         yield ['No', 'Tahun', 'Bulan', 'Indikator', 'Target', 'Actual', 'ACH MTD'];
 
         $number = 0;
 
         foreach ($this->financeRows($import, $this->financeLabel($import, $request)) as $row) {
-            if ($years === [] || in_array($row['year'], $years, true)) {
+            $isFound = str_contains(mb_strtolower("{$row['list']} {$row['month']}"), $keyword);
+
+            if ($isFound && ($years === [] || in_array($row['year'], $years, true))) {
                 yield [++$number, $row['year'], $row['month'], $row['list'], $row['target'], $row['actual'], $row['achievement']];
             }
         }
@@ -324,7 +327,7 @@ class DetailController extends Controller
     /**
      * Stop spreadsheet programs from running cell text as a formula.
      */
-    private function safeCell(string|int|null $value): string|int|null
+    private function safeCell(string|int|float|null $value): string|int|float|null
     {
         return is_string($value) && ! is_numeric($value) && preg_match('/^[=+\-@\t\r]/', $value) === 1 ? "'{$value}" : $value;
     }

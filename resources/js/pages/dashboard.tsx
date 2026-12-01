@@ -6,6 +6,7 @@ import { AchievementBar } from '@/components/achievement-bar';
 import { ChangeBadge } from '@/components/change-badge';
 import { AchievementRing, DonutChart, TrendChart } from '@/components/charts';
 import { DashboardFilters } from '@/components/dashboard-filters';
+import { MissingDataAlert } from '@/components/missing-data-alert';
 import { NoDataCard } from '@/components/no-data-card';
 import { PageHeader } from '@/components/page-header';
 import { ReportSkeleton } from '@/components/report-skeleton';
@@ -98,6 +99,7 @@ export default function Dashboard({ filter, hasData, report }: Props) {
                 description="Ringkasan Revenue, Gross Margin, TAD, dan Cost perusahaan."
                 actions={<DashboardFilters filter={filter} />}
             />
+            <MissingDataAlert filter={filter} />
             {hasData ? (
                 <Deferred data="report" fallback={<ReportSkeleton />}>
                     {report ? (
@@ -142,7 +144,7 @@ function DashboardReport({
                                         </span>
                                         {item.name}
                                     </div>
-                                    <p className="text-[28px] leading-9 font-bold">
+                                    <p className="text-[28px] leading-9 font-bold whitespace-nowrap md:max-lg:text-2xl">
                                         {formatKpi(item, item.value)}
                                     </p>
                                     {filter.years.length > 1 && (
@@ -265,7 +267,9 @@ function DashboardReport({
                                     />
                                     {lob.name}
                                 </h3>
-                                {lob.revenue === null && lob.tad === null ? (
+                                {lob.revenue === null &&
+                                lob.grossMargin === null &&
+                                lob.tad === null ? (
                                     <p className="text-xs text-muted-foreground">
                                         Belum tersedia
                                     </p>

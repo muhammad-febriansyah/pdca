@@ -13,20 +13,20 @@ readonly class DashboardFilter
     public function __construct(public array $years, public Month $month) {}
 
     /**
-     * Read the filter from the query string, ignoring years that have no data.
-     *
-     * @param  list<int>  $availableYears
+     * Read the filter from the query string, ignoring years that have no data. Without
+     * a month it ends at the last one that has figures, so every total is complete.
      */
-    public static function fromRequest(Request $request, array $availableYears): self
+    public static function fromRequest(Request $request, DashboardData $data): self
     {
+        $availableYears = $data->years();
         $requested = array_map(intval(...), explode(',', $request->string('years')->value()));
         $years = array_values(array_intersect($availableYears, $requested));
+        $years = $years === [] ? self::defaultYears($availableYears) : $years;
         $month = $request->integer('month');
 
-        return new self(
-            $years === [] ? self::defaultYears($availableYears) : $years,
-            Month::fromNumber($month >= 1 && $month <= 12 ? $month : 12),
-        );
+        return new self($years, $month >= 1 && $month <= 12
+            ? Month::fromNumber($month)
+            : $data->lastMonth((int) array_last($years)) ?? Month::Desember);
     }
 
     public function firstYear(): ?int

@@ -16,15 +16,18 @@ export function cssColor(token: string): string {
 export type Tone = 'success' | 'warning' | 'danger';
 
 export function achievementTone(value: number, lowerIsBetter = false): Tone {
+    // Judged as shown, with one decimal, so "100,0%" never looks missed.
+    const shown = Math.round(value * 1000) / 1000;
+
     if (lowerIsBetter) {
-        return value <= 1 ? 'success' : 'danger';
+        return shown <= 1 ? 'success' : 'danger';
     }
 
-    if (value >= 1) {
+    if (shown >= 1) {
         return 'success';
     }
 
-    return value >= 0.75 ? 'warning' : 'danger';
+    return shown >= 0.75 ? 'warning' : 'danger';
 }
 
 /** The fill behind a tone; warning text is too dark to read as a bar. */

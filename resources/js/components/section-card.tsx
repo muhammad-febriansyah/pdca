@@ -32,7 +32,7 @@ export function SectionCard({
                         <CardDescription>{description}</CardDescription>
                     )}
                 </div>
-                {action}
+                {action && <div className="max-w-full min-w-0">{action}</div>}
             </CardHeader>
             <CardContent className="min-w-0">{children}</CardContent>
         </Card>

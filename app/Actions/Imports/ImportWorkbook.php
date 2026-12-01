@@ -6,6 +6,7 @@ use App\Enums\ImportStatus;
 use App\Enums\Month;
 use App\Models\Import;
 use DateTimeInterface;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\DB;
 use OpenSpout\Common\Entity\Cell\FormulaCell;
 use OpenSpout\Common\Entity\Row;
@@ -165,6 +166,12 @@ class ImportWorkbook
             $label = $this->text($cells[0] ?? null);
 
             if ($label === '') {
+                continue;
+            }
+
+            if (mb_strlen($label) > self::TEXT_LIMIT) {
+                $issues->error(self::FINANCE_SHEET, 'Teks melebihi '.self::TEXT_LIMIT.' karakter.', $number, 'List');
+
                 continue;
             }
 
@@ -437,10 +444,12 @@ class ImportWorkbook
             $issues->save($import);
         });
 
-        Import::query()
+        // The new data is already in use, so leftovers of the old data must not fail the import.
+        rescue(fn () => Import::query()
             ->where('status', ImportStatus::Superseded)
-            ->whereHas('finances')
-            ->each(fn (Import $old) => $this->discard($old));
+            ->where(fn (Builder $query) => $query->whereHas('finances')->orWhereHas('closingTads'))
+            ->get()
+            ->each(fn (Import $old) => $this->discard($old)));
     }
 
     private function reject(Import $import, IssueLog $issues): void

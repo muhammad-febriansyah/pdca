@@ -173,3 +173,43 @@ test('a mapping change is visible without importing again', function () {
 
     $tad(1);
 });
+
+test('the default period ends at the last month that is filled in', function (?int $empty) {
+    $import = ($this->data)();
+    $import->finances()->where('tahun', 2026)->update(['november_actual' => $empty, 'desember_actual' => $empty]);
+
+    $this->actingAs(User::factory()->create())
+        ->get(route('dashboard'))
+        ->assertInertia(fn (Assert $page) => $page->where('filter.month', 10)->where('filter.missing', []));
+})->with(['empty' => [null], 'zero' => [0]]);
+
+test('selected months without figures are reported', function () {
+    $import = ($this->data)();
+    $import->finances()->where('tahun', 2026)->update(['april_actual' => null, 'desember_actual' => null]);
+
+    $this->actingAs(User::factory()->create())
+        ->get(route('dashboard', ['years' => '2025,2026', 'month' => 11]))
+        ->assertInertia(fn (Assert $page) => $page->where('filter.missing', [['year' => 2026, 'months' => [4]]]));
+});
+
+test('a loss that shrinks counts as growth', function () {
+    $import = ($this->data)();
+    $margins = fn (int $year) => $import->finances()->where('list', 'Gross Margin Company Total')->where('tahun', $year);
+    $margins(2025)->update(['januari_actual' => -100, 'januari_target' => -50]);
+    $margins(2026)->update(['januari_actual' => -25, 'januari_target' => -50]);
+
+    $this->actingAs(User::factory()->create())
+        ->get(route('dashboard', ['years' => '2025,2026', 'month' => 1]))
+        ->assertInertia(fn (Assert $page) => $page->loadDeferredProps(fn (Assert $reload) => $reload
+            ->where('report.kpis.1.change', fn ($value) => abs($value - 0.75) < 0.001)
+            ->where('report.kpis.1.achievement', null)));
+});
+
+test('lists in the query string are ignored', function (string $route, string $parameter) {
+    ($this->data)();
+
+    $this->actingAs(User::factory()->create())->get(route($route)."?{$parameter}[]=x")->assertOk();
+})->with([
+    ['dashboard', 'years'], ['lob-performance', 'years'], ['trends', 'years'], ['details.index', 'tab'],
+    ['details.export', 'tab'], ['imports.index', 'search'], ['users.index', 'sort'], ['lob-mappings.index', 'tab'],
+]);

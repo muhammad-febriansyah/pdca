@@ -21,12 +21,17 @@ export const SHORT_MONTHS = MONTHS.map((month) => month.slice(0, 3));
 type Value = number | null | undefined;
 
 export function formatNumber(value: Value, digits = 0): string {
-    return value === null || value === undefined
-        ? EMPTY
-        : value.toLocaleString(LOCALE, {
-              minimumFractionDigits: digits,
-              maximumFractionDigits: digits,
-          });
+    if (value === null || value === undefined) {
+        return EMPTY;
+    }
+
+    const text = value.toLocaleString(LOCALE, {
+        minimumFractionDigits: digits,
+        maximumFractionDigits: digits,
+    });
+
+    // A tiny negative number rounds to "-0".
+    return /^-[0.,]+$/.test(text) ? text.slice(1) : text;
 }
 
 /** Rupiah shortened to T (triliun), M (miliar) or Jt (juta). */
@@ -35,17 +40,18 @@ export function formatMoney(value: Value): string {
         return EMPTY;
     }
 
+    // Units are chosen after rounding, so 999,96 miliar becomes 1,00 T and not 1.000,0 M.
     const size = Math.abs(value);
 
-    if (size >= 1e12) {
+    if (size >= 999.95e9) {
         return `${formatNumber(value / 1e12, 2)} T`;
     }
 
-    if (size >= 1e9) {
+    if (size >= 999.95e6) {
         return `${formatNumber(value / 1e9, 1)} M`;
     }
 
-    if (size >= 1e6) {
+    if (size >= 999_950) {
         return `${formatNumber(value / 1e6, 1)} Jt`;
     }
 

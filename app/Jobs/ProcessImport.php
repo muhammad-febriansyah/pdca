@@ -50,6 +50,13 @@ class ProcessImport implements ShouldQueue
     {
         $import = $this->import->refresh();
 
+        // Stopped after its data went live: the dashboard depends on it, so it stays.
+        if ($import->status === ImportStatus::Active) {
+            $this->removeFile($import);
+
+            return;
+        }
+
         app(ImportWorkbook::class)->discard($import);
 
         $import->issues()->create([

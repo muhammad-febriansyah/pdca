@@ -2,6 +2,7 @@ import { Deferred } from '@inertiajs/react';
 import { AchievementBar } from '@/components/achievement-bar';
 import { ChangeBadge } from '@/components/change-badge';
 import { DashboardFilters } from '@/components/dashboard-filters';
+import { MissingDataAlert } from '@/components/missing-data-alert';
 import { NoDataCard } from '@/components/no-data-card';
 import { PageHeader } from '@/components/page-header';
 import { ReportSkeleton } from '@/components/report-skeleton';
@@ -44,6 +45,7 @@ export default function LobPerformance({ filter, hasData, report }: Props) {
                 description="Perbandingan kinerja dan pencapaian setiap LOB."
                 actions={<DashboardFilters filter={filter} />}
             />
+            <MissingDataAlert filter={filter} />
             {hasData ? (
                 <Deferred
                     data="report"

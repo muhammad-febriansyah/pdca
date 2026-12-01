@@ -183,3 +183,37 @@ test('a failed import creates no lob', function () {
 
     $this->assertDatabaseMissing('lobs', ['code' => 'LOGISTIK']);
 });
+
+test('a finance lob whose name cannot be a code is only reported', function () {
+    $name = str_repeat('Panjang ', 8);
+
+    $import = ($this->runImport)((new Workbook)->finance("Revenue Total LOB {$name}", 50));
+
+    expect($import->status)->toBe(ImportStatus::Active)
+        ->and($import->issues->pluck('message')->implode('|'))->toContain('terlalu panjang');
+    $this->assertDatabaseCount('lobs', 0);
+});
+
+test('a label as long as its column is imported and one longer is refused', function (int $length, ImportStatus $status) {
+    $import = ($this->runImport)((new Workbook)->finance(str_pad('Revenue Total LOB ', $length, 'x'), 50));
+
+    expect($import->status)->toBe($status)
+        ->and($import->issues->max(fn ($issue) => mb_strlen($issue->message)))->toBeLessThanOrEqual(255);
+})->with([[255, ImportStatus::Active], [256, ImportStatus::Failed]]);
+
+test('a new lob still fits when the last position is taken', function () {
+    Lob::factory()->create(['code' => 'AKHIR', 'sort_order' => 255]);
+
+    ($this->runImport)((new Workbook)->finance('Revenue Total LOB Logistik', 50));
+
+    expect(Lob::where('code', 'LOGISTIK')->sole()->sort_order)->toBe(255);
+});
+
+test('data left behind by an earlier import is removed', function () {
+    $old = Import::factory()->create(['status' => ImportStatus::Superseded]);
+    MasterClosingTad::factory()->for($old)->create();
+
+    ($this->runImport)(new Workbook);
+
+    expect($old->closingTads()->count())->toBe(0);
+});
