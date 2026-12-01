@@ -18,8 +18,13 @@ export function fillColor(color: string): string {
     return color.startsWith('#') ? color : `var(--${color})`;
 }
 
+/** The same color as a code, for a chart that cannot read CSS variables. */
+export function resolveColor(color: string): string {
+    return color.startsWith('#') ? color : cssColor(color);
+}
+
 function channels(color: string): number[] | null {
-    const code = color.startsWith('#') ? color : cssColor(color);
+    const code = resolveColor(color);
 
     return /^#[0-9a-f]{6}$/i.test(code)
         ? [1, 3, 5].map((at) => parseInt(code.slice(at, at + 2), 16))

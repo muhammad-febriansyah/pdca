@@ -5,8 +5,8 @@ import { useState } from 'react';
 import { AchievementBar } from '@/components/achievement-bar';
 import { ChangeBadge } from '@/components/change-badge';
 import { TrendChart } from '@/components/charts';
-import { ContributionBars } from '@/components/contribution-bars';
-import type { Contribution } from '@/components/contribution-bars';
+import { ContributionChart } from '@/components/contribution-chart';
+import type { Contribution } from '@/components/contribution-chart';
 import { DashboardFilters } from '@/components/dashboard-filters';
 import { MissingDataAlert } from '@/components/missing-data-alert';
 import { NoDataCard } from '@/components/no-data-card';
@@ -295,7 +295,7 @@ function DashboardReport({
                     title="Kontribusi Revenue"
                     description={`Dari total Revenue perusahaan ${formatMoney(report.contribution.total)}`}
                 >
-                    <ContributionBars items={report.contribution.items} />
+                    <ContributionChart items={report.contribution.items} />
                 </SectionCard>
             </div>
 

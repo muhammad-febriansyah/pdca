@@ -226,6 +226,22 @@ test('trends carry the monthly targets of the last selected year', function (str
             ->missing("{$prefix}.targets.tad")));
 })->with([['dashboard', 'report.trend'], ['trends', 'report']]);
 
+test('trends are summed up for the last selected year', function (array $years, ?float $growth, ?float $points) {
+    ($this->data)();
+
+    $this->actingAs(User::factory()->create())
+        ->get(route('trends', ['years' => implode(',', $years), 'month' => 3]))
+        ->assertInertia(fn (Assert $page) => $page->loadDeferredProps(fn (Assert $reload) => $reload
+            ->where('report.summary.revenue.value', fn ($value) => abs($value - 330) < 0.001)
+            ->where('report.summary.revenue.change', fn ($value) => $growth === null ? $value === null : abs($value - $growth) < 0.001)
+            ->where('report.summary.cost.value', fn ($value) => abs($value - 0.2) < 0.001)
+            ->where('report.summary.cost.change', fn ($value) => $points === null ? $value === null : abs($value - $points) < 0.001)
+            ->where('report.summary.tad', ['value' => null, 'change' => null])));
+})->with([
+    'compared with the first year' => [[2025, 2026], 0.1, 0.1],
+    'a single year has nothing to compare with' => [[2026], null, null],
+]);
+
 test('every lob is shown in the contribution, however many there are', function () {
     $import = ($this->data)();
 

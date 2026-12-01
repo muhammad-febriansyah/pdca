@@ -1,8 +1,17 @@
 import type { ApexOptions } from 'apexcharts';
+import { useState } from 'react';
+import { ChangeBadge } from '@/components/change-badge';
 import { Chart } from '@/components/chart';
+import { GapBars } from '@/components/gap-bars';
+import type { PlotArea } from '@/components/gap-bars';
 import { cssColor, yearColor } from '@/lib/chart-colors';
-import { formatNumber, SHORT_MONTHS } from '@/lib/format';
-import { cn } from '@/lib/utils';
+import {
+    formatMoney,
+    formatNumber,
+    formatPercent,
+    MONTHS,
+    SHORT_MONTHS,
+} from '@/lib/format';
 import type { Filter, Trend, YearSeries } from '@/types/dashboard';
 
 export type TrendMetric = 'revenue' | 'grossMargin' | 'tad' | 'cost';
@@ -12,53 +21,173 @@ type Values = (number | null)[];
 const toUnit = (values: Values, divide: number): Values =>
     values.map((value) => (value === null ? null : value / divide));
 
-/** Money as columns, headcount as columns per year and cost as a line. */
+/** Lines with the distance to the target below them; headcount as columns per year. */
 export function TrendChart({
     trend,
     metric,
     filter,
     label,
-    height = 280,
+    hasSummary = false,
+    height = 250,
 }: {
     trend: Trend;
     metric: TrendMetric;
     filter: Filter;
     label: string;
+    /** Show the totals above the chart. */
+    hasSummary?: boolean;
     height?: number;
 }) {
     const series = trend[metric];
+    const target = metric === 'tad' ? [] : trend.targets[metric];
+    const last = series[series.length - 1]?.values ?? [];
+    const gaps = last.map((value, month) => gap(value, target[month]));
 
-    switch (metric) {
-        case 'tad':
-            return (
+    return (
+        <div className="flex flex-col gap-3">
+            {hasSummary && (
+                <Summary
+                    trend={trend}
+                    metric={metric}
+                    filter={filter}
+                    gaps={gaps}
+                />
+            )}
+            {metric === 'tad' ? (
                 <YearPanels
                     series={series}
                     filter={filter}
                     label={label}
                     height={height}
                 />
-            );
-        case 'cost':
-            return (
-                <CostLines
+            ) : (
+                <TrendLines
                     series={series}
-                    target={trend.targets.cost}
+                    target={target}
+                    gaps={gaps}
+                    unit={metric === 'cost' ? PERCENT : BILLION}
                     filter={filter}
                     label={label}
                     height={height}
                 />
-            );
-        default:
-            return (
-                <MoneyColumns
-                    series={series}
-                    target={trend.targets[metric]}
-                    filter={filter}
-                    label={label}
-                    height={height}
-                />
-            );
-    }
+            )}
+        </div>
+    );
+}
+
+type Unit = {
+    divide: number;
+    lowerIsBetter: boolean;
+    gapTitle: string;
+    /** Fewest decimals that still tell the values apart. */
+    axis: (value: number, span: number) => string;
+    tooltip: (value: number) => string;
+    gap: (value: number, largest: number) => string;
+};
+
+const signed = (value: number, digits: number) =>
+    `${value > 0 ? '+' : ''}${formatNumber(value, digits)}`;
+
+/** More decimals for small amounts, so no gap is written as "0". */
+function gapDigits(value: number, largest: number, start: number): number {
+    const digits = largest < 1 ? Math.max(2, start) : start;
+
+    return value !== 0 && Math.abs(value) < 0.5 / 10 ** digits
+        ? digits + 1
+        : digits;
+}
+
+const BILLION: Unit = {
+    divide: 1e9,
+    lowerIsBetter: false,
+    gapTitle: 'terhadap target, Rp miliar',
+    axis: (value, span) => formatNumber(value, span < 1 ? 2 : span < 4 ? 1 : 0),
+    tooltip: (value) =>
+        `Rp ${formatNumber(value, Math.abs(value) < 10 ? 2 : 1)} miliar`,
+    gap: (value, largest) => signed(value, gapDigits(value, largest, 1)),
+};
+
+const PERCENT: Unit = {
+    divide: 0.01,
+    lowerIsBetter: true,
+    gapTitle: 'terhadap batas target, poin persen',
+    axis: (value, span) => `${formatNumber(value, span < 0.4 ? 2 : 1)}%`,
+    tooltip: (value) => `${formatNumber(value, 2)}%`,
+    gap: (value) => signed(value, gapDigits(value, 1, 2)),
+};
+
+function gap(
+    value: number | null | undefined,
+    target: number | null | undefined,
+): number | null {
+    return value === null ||
+        value === undefined ||
+        target === null ||
+        target === undefined
+        ? null
+        : value - target;
+}
+
+function Summary({
+    trend,
+    metric,
+    filter,
+    gaps,
+}: {
+    trend: Trend;
+    metric: TrendMetric;
+    filter: Filter;
+    gaps: Values;
+}) {
+    const { value, change } = trend.summary[metric];
+    const isCost = metric === 'cost';
+    const year = filter.years[filter.years.length - 1];
+    const known = gaps.filter((item) => item !== null);
+    const reached = known.filter((item) => (isCost ? item <= 0 : item >= 0));
+    const shown =
+        metric === 'tad'
+            ? formatNumber(value)
+            : isCost
+              ? formatPercent(value, 2)
+              : formatMoney(value);
+
+    return (
+        <dl className="flex flex-wrap gap-x-8 gap-y-3 [&_dd]:flex [&_dd]:min-h-8 [&_dd]:items-center [&_dd]:text-2xl [&_dd]:leading-8 [&_dd]:font-bold [&_dt]:text-xs [&_dt]:text-muted-foreground [&>div]:flex [&>div]:flex-col-reverse">
+            <div>
+                <dt>
+                    {metric === 'tad'
+                        ? `${MONTHS[filter.month - 1]} ${year}`
+                        : `${year}, s.d. ${MONTHS[filter.month - 1]}`}
+                </dt>
+                <dd>{shown}</dd>
+            </div>
+            {filter.years.length > 1 && (
+                <div>
+                    <dt>Dibanding {filter.years[0]}</dt>
+                    <dd>
+                        <ChangeBadge
+                            value={change}
+                            lowerIsBetter={isCost}
+                            unit={isCost ? 'point' : 'percent'}
+                        />
+                    </dd>
+                </div>
+            )}
+            {known.length > 0 && (
+                <div>
+                    <dt>
+                        {isCost ? 'Bulan dalam batas' : 'Bulan capai target'}
+                    </dt>
+                    <dd>
+                        {reached.length}
+                        <span className="ml-1 text-sm font-medium text-muted-foreground">
+                            dari {known.length}
+                        </span>
+                    </dd>
+                </div>
+            )}
+        </dl>
+    );
 }
 
 type ChartProps = {
@@ -77,7 +206,7 @@ function Legend({
 }: {
     series: YearSeries[];
     filter: Filter;
-    target?: 'solid' | 'dashed';
+    target?: boolean;
 }) {
     return (
         <ul className="mb-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
@@ -94,12 +223,7 @@ function Legend({
             ))}
             {target && (
                 <li className="flex items-center gap-1.5">
-                    <span
-                        className={cn(
-                            'w-4 border-t-2 border-foreground',
-                            target === 'dashed' && 'border-dashed',
-                        )}
-                    />
+                    <span className="w-4 border-t-2 border-dashed border-foreground" />
                     Target {series[series.length - 1]?.year}
                 </li>
             )}
@@ -134,121 +258,6 @@ function commonOptions(series: YearSeries[]): ApexOptions {
             },
         },
     };
-}
-
-/** Columns start at zero, so their height can be compared. */
-function MoneyColumns({
-    series,
-    target,
-    filter,
-    label,
-    height,
-}: ChartProps & { target: Values }) {
-    const last = series.length - 1;
-    const targets = toUnit(target, 1e9);
-    const isMissing = !hasTarget(target);
-
-    return (
-        <div>
-            <Legend
-                series={series}
-                filter={filter}
-                target={isMissing ? undefined : 'solid'}
-            />
-            <Chart
-                label={label}
-                height={height}
-                dependency={JSON.stringify([
-                    series,
-                    target,
-                    filter.availableYears,
-                    height,
-                ])}
-                options={() => {
-                    const common = commonOptions(series);
-                    const all = series.flatMap((item) => item.values);
-                    const hasLoss = all.some((value) => (value ?? 0) < 0);
-
-                    return {
-                        ...common,
-                        chart: { type: 'bar', height },
-                        series: series.map((item, index) => ({
-                            name: String(item.year),
-                            data: toUnit(item.values, 1e9).map(
-                                (value, month) => {
-                                    const goal = targets[month];
-
-                                    return {
-                                        x: SHORT_MONTHS[month],
-                                        y: value,
-                                        goals:
-                                            index === last && goal !== null
-                                                ? [
-                                                      {
-                                                          name: `Target ${item.year}`,
-                                                          value: goal,
-                                                          strokeHeight: 2,
-                                                          strokeWidth:
-                                                              series.length > 2
-                                                                  ? 5
-                                                                  : 8,
-                                                          strokeColor:
-                                                              cssColor(
-                                                                  'foreground',
-                                                              ),
-                                                      },
-                                                  ]
-                                                : undefined,
-                                    };
-                                },
-                            ),
-                        })),
-                        colors: series.map((item) =>
-                            cssColor(yearColor(item.year, filter)),
-                        ),
-                        plotOptions: {
-                            bar: {
-                                columnWidth: '68%',
-                                borderRadius: 2,
-                                borderRadiusApplication: 'end',
-                            },
-                        },
-                        stroke: {
-                            show: true,
-                            width: 1,
-                            colors: ['transparent'],
-                        },
-                        states: {
-                            active: { filter: { type: 'none' } },
-                        },
-                        yaxis: {
-                            min: hasLoss ? undefined : 0,
-                            labels: {
-                                formatter: (value: number) =>
-                                    formatNumber(
-                                        value,
-                                        Math.abs(value) < 10 && value % 1 !== 0
-                                            ? 1
-                                            : 0,
-                                    ),
-                            },
-                        },
-                        tooltip: {
-                            x: { formatter: monthName },
-                            shared: true,
-                            intersect: false,
-                            y: {
-                                formatter: (value?: number | null) =>
-                                    value === null || value === undefined
-                                        ? '—'
-                                        : `Rp ${formatNumber(value, 1)} miliar`,
-                            },
-                        },
-                    };
-                }}
-            />
-        </div>
-    );
 }
 
 function panelOptions(
@@ -339,37 +348,65 @@ function YearPanels({ series, filter, label, height }: ChartProps) {
     );
 }
 
-/** Straight lines, because a curve suggests values between the months. */
-function CostLines({
+/** The drawing area is only known to the chart itself, once it has rendered. */
+function plotArea(chart: unknown): PlotArea {
+    const { globals } = (
+        chart as { w: { globals: { translateX: number; gridWidth: number } } }
+    ).w;
+
+    return { left: globals.translateX, width: globals.gridWidth };
+}
+
+/**
+ * The last year stands out, earlier years are context. Straight lines, because
+ * a curve suggests values between the months.
+ */
+function TrendLines({
     series,
     target,
+    gaps,
+    unit,
     filter,
     label,
     height,
-}: ChartProps & { target: Values }) {
-    const lastIndex = series.length - 1;
+}: ChartProps & { target: Values; gaps: Values; unit: Unit }) {
+    const [plot, setPlot] = useState<PlotArea | null>(null);
+    const last = series.length - 1;
     const isMissing = !hasTarget(target);
+    const lines = series.map((item) => ({
+        name: String(item.year),
+        data: toUnit(item.values, unit.divide),
+    }));
+    const unitGaps = toUnit(gaps, unit.divide);
+    const largestGap = Math.max(
+        0,
+        ...unitGaps.map((value) => Math.abs(value ?? 0)),
+    );
 
-    const isOver = (value: number | null, month: number) => {
-        const limit = target[month];
+    if (!isMissing) {
+        lines.push({
+            name: `Target ${series[last].year}`,
+            data: toUnit(target, unit.divide),
+        });
+    }
 
-        // Compared as shown, with two decimals.
-        return (
-            value !== null &&
-            limit !== null &&
-            Math.round(value * 10000) > Math.round(limit * 10000)
+    const points = lines
+        .flatMap((line) => line.data)
+        .filter((value) => value !== null);
+    const span = Math.max(...points) - Math.min(...points);
+    const follow = (chart: unknown) => {
+        const next = plotArea(chart);
+
+        setPlot((current) =>
+            current?.left === next.left && current.width === next.width
+                ? current
+                : next,
         );
     };
 
-    const overLimit = (series[lastIndex]?.values ?? []).some(isOver);
-
     return (
         <div>
-            <Legend
-                series={series}
-                filter={filter}
-                target={isMissing ? undefined : 'dashed'}
-            />
+            <Legend series={series} filter={filter} target={!isMissing} />
             <Chart
                 label={label}
                 height={height}
@@ -378,84 +415,87 @@ function CostLines({
                     target,
                     filter.availableYears,
                     height,
+                    unit.divide,
                 ])}
                 options={() => {
-                    const lines = series.map((item) => ({
-                        name: String(item.year),
-                        data: toUnit(item.values, 0.01),
-                    }));
+                    const common = commonOptions(series);
                     const colors = series.map((item) =>
                         cssColor(yearColor(item.year, filter)),
                     );
 
-                    if (!isMissing) {
-                        lines.push({
-                            name: `Target ${series[lastIndex].year}`,
-                            data: toUnit(target, 0.01),
-                        });
-                        colors.push(cssColor('foreground'));
-                    }
-
                     return {
-                        ...commonOptions(series),
-                        chart: { type: 'line', height },
+                        ...common,
+                        grid: {
+                            ...common.grid,
+                            padding: {
+                                left: 20,
+                                right: 20,
+                                top: -16,
+                                bottom: -8,
+                            },
+                        },
+                        chart: {
+                            type: 'line',
+                            height,
+                            events: { mounted: follow, updated: follow },
+                        },
                         series: lines,
-                        colors,
+                        colors: isMissing
+                            ? colors
+                            : [...colors, cssColor('foreground')],
                         stroke: {
-                            width: 2,
+                            width: lines.map((_, index) =>
+                                index === last ? 3 : index > last ? 1.5 : 2,
+                            ),
                             curve: 'straight',
                             dashArray: lines.map((_, index) =>
-                                index > lastIndex ? 5 : 0,
+                                index > last ? 5 : 0,
                             ),
                         },
                         markers: {
-                            size: lines.map((_, index) =>
-                                index > lastIndex ? 0 : 4,
+                            // A single month has no line, so every series needs its dot.
+                            size: lines.map((line, index) =>
+                                index === last
+                                    ? 4.5
+                                    : line.data.length > 1
+                                      ? 0
+                                      : index > last
+                                        ? 2.5
+                                        : 4.5,
                             ),
                             strokeColors: cssColor('card'),
                             strokeWidth: 2,
                             hover: { sizeOffset: 2 },
-                            discrete: (series[lastIndex]?.values ?? []).flatMap(
-                                (value, month) =>
-                                    isOver(value, month)
-                                        ? [
-                                              {
-                                                  seriesIndex: lastIndex,
-                                                  dataPointIndex: month,
-                                                  fillColor: cssColor('danger'),
-                                                  strokeColor: cssColor('card'),
-                                                  size: 5,
-                                              },
-                                          ]
-                                        : [],
-                            ),
                         },
                         yaxis: {
+                            tickAmount: 4,
                             labels: {
+                                minWidth: 44,
                                 formatter: (value: number) =>
-                                    `${formatNumber(value, 1)}%`,
+                                    unit.axis(value, span),
                             },
                         },
                         tooltip: {
-                            x: { formatter: monthName },
                             shared: true,
                             intersect: false,
+                            x: { formatter: monthName },
                             y: {
                                 formatter: (value?: number | null) =>
                                     value === null || value === undefined
                                         ? '—'
-                                        : `${formatNumber(value, 2)}%`,
+                                        : unit.tooltip(value),
                             },
                         },
                     };
                 }}
             />
-            {overLimit && (
-                <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
-                    <span className="size-2.5 rounded-full bg-danger" />
-                    {series[lastIndex].year} lewat batas target
-                </p>
-            )}
+            <GapBars
+                title={`Selisih ${series[last]?.year} ${unit.gapTitle}`}
+                gaps={unitGaps}
+                plot={plot}
+                format={(value) => unit.gap(value, largestGap)}
+                lowerIsBetter={unit.lowerIsBetter}
+            />
         </div>
     );
 }

@@ -117,11 +117,43 @@ class DashboardData
             'grossMargin' => $perYear(fn (int $year) => $this->series($margin, $year, $filter->month)),
             'tad' => $perYear(fn (int $year) => $this->tadSeries($year, $filter->month, $lob)),
             'cost' => $perYear(fn (int $year) => $this->costSeries($opex, $revenue, $year, $filter->month)),
+            'summary' => [
+                'revenue' => $this->summary($filter, fn (int $year) => $this->total($revenue, $year, $filter->month)),
+                'grossMargin' => $this->summary($filter, fn (int $year) => $this->total($margin, $year, $filter->month)),
+                'tad' => $this->summary($filter, fn (int $year) => $this->tad($year, $filter->month, $lob)),
+                'cost' => $this->summary($filter, fn (int $year) => $this->ratio(
+                    $this->total($opex, $year, $filter->month),
+                    $this->total($revenue, $year, $filter->month),
+                ), isShare: true),
+            ],
             'targets' => [
                 'revenue' => $this->series($revenue, $last, $filter->month, 'target'),
                 'grossMargin' => $this->series($margin, $last, $filter->month, 'target'),
                 'cost' => $this->costSeries($opex, $revenue, $last, $filter->month, 'target'),
             ],
+        ];
+    }
+
+    /**
+     * The last selected year compared with the first. Shares change in percentage points.
+     *
+     * @param  callable(int): (int|float|null)  $value
+     * @return array{value: int|float|null, change: float|null}
+     */
+    private function summary(DashboardFilter $filter, callable $value, bool $isShare = false): array
+    {
+        $first = (int) $filter->firstYear();
+        $last = (int) $filter->lastYear();
+        $current = $value($last);
+        $base = $first === $last ? null : $value($first);
+
+        return [
+            'value' => $current,
+            'change' => match (true) {
+                $current === null || $base === null => null,
+                $isShare => (float) ($current - $base),
+                default => $this->growth($base, $current),
+            },
         ];
     }
 

@@ -14,6 +14,15 @@ type ChartProps = {
     className?: string;
 };
 
+/** ApexCharts redraws 150 ms after a resize and does not cancel that on destroy. */
+function stopRedraw(chart: ApexCharts) {
+    const { w } = chart as unknown as {
+        w: { globals: { resizeTimer?: number | null } };
+    };
+
+    window.clearTimeout(w.globals.resizeTimer ?? undefined);
+}
+
 /**
  * ApexCharts needs the DOM, so it is loaded after mount. Height is reserved
  * up front to keep the layout from jumping.
@@ -36,14 +45,19 @@ export function Chart({
         let chart: ApexCharts | null = null;
         let isCancelled = false;
 
+        // Every chart draws in its own element, so one that is being replaced
+        // can never draw over its successor.
+        const host = document.createElement('div');
+        container.current?.append(host);
+
         void import('apexcharts').then(({ default: Apex }) => {
-            if (isCancelled || container.current === null) {
+            if (isCancelled) {
                 return;
             }
 
             const chosen = build.current();
 
-            chart = new Apex(container.current, {
+            chart = new Apex(host, {
                 ...chosen,
                 chart: {
                     fontFamily: 'inherit',
@@ -64,7 +78,13 @@ export function Chart({
 
         return () => {
             isCancelled = true;
-            chart?.destroy();
+
+            if (chart) {
+                stopRedraw(chart);
+                chart.destroy();
+            }
+
+            host.remove();
         };
     }, [dependency]);
 

@@ -25,4 +25,9 @@ export type Trend = Record<
 > & {
     /** Monthly targets of the last selected year; TAD has none. */
     targets: Record<'revenue' | 'grossMargin' | 'cost', (number | null)[]>;
+    /** The last selected year compared with the first. */
+    summary: Record<
+        'revenue' | 'grossMargin' | 'tad' | 'cost',
+        { value: number | null; change: number | null }
+    >;
 };

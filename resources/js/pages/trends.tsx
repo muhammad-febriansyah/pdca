@@ -121,6 +121,7 @@ export default function Trends({ filter, hasData, lobs, lob, report }: Props) {
                                                 metric={chart.key}
                                                 filter={filter}
                                                 label={`Tren ${chart.title}`}
+                                                hasSummary
                                             />
                                         ) : (
                                             <EmptyState
