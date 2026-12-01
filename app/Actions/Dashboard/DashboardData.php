@@ -95,12 +95,43 @@ class DashboardData
     }
 
     /**
+     * Monthly figures of the company or one LOB for every selected year, with the
+     * targets of the last one. TAD has no target in the workbook.
+     *
+     * @return array<string, mixed>
+     */
+    public function trend(DashboardFilter $filter, ?Lob $lob = null): array
+    {
+        $revenue = $lob === null ? [self::REVENUE] : $this->labels($lob, LobMetric::Revenue);
+        $margin = $lob === null ? [self::GROSS_MARGIN] : $this->labels($lob, LobMetric::GrossMargin);
+        $opex = $lob === null ? [self::OPEX] : $this->labels($lob, LobMetric::Opex);
+        $last = (int) $filter->lastYear();
+
+        $perYear = fn (callable $values) => array_map(
+            fn (int $year) => ['year' => $year, 'values' => $values($year)],
+            $filter->years,
+        );
+
+        return [
+            'revenue' => $perYear(fn (int $year) => $this->series($revenue, $year, $filter->month)),
+            'grossMargin' => $perYear(fn (int $year) => $this->series($margin, $year, $filter->month)),
+            'tad' => $perYear(fn (int $year) => $this->tadSeries($year, $filter->month, $lob)),
+            'cost' => $perYear(fn (int $year) => $this->costSeries($opex, $revenue, $year, $filter->month)),
+            'targets' => [
+                'revenue' => $this->series($revenue, $last, $filter->month, 'target'),
+                'grossMargin' => $this->series($margin, $last, $filter->month, 'target'),
+                'cost' => $this->costSeries($opex, $revenue, $last, $filter->month, 'target'),
+            ],
+        ];
+    }
+
+    /**
      * @param  list<string>  $labels
      * @return list<float|null>
      */
-    public function series(array $labels, int $year, Month $month): array
+    public function series(array $labels, int $year, Month $month, string $kind = 'actual'): array
     {
-        return array_map(fn (Month $current) => $this->value($labels, $year, $current), $month->yearToDate());
+        return array_map(fn (Month $current) => $this->value($labels, $year, $current, $kind), $month->yearToDate());
     }
 
     /**
@@ -110,10 +141,10 @@ class DashboardData
      * @param  list<string>  $revenue
      * @return list<float|null>
      */
-    public function costSeries(array $opex, array $revenue, int $year, Month $month): array
+    public function costSeries(array $opex, array $revenue, int $year, Month $month, string $kind = 'actual'): array
     {
         return array_map(
-            fn (Month $current) => $this->ratio($this->value($opex, $year, $current), $this->value($revenue, $year, $current)),
+            fn (Month $current) => $this->ratio($this->value($opex, $year, $current, $kind), $this->value($revenue, $year, $current, $kind)),
             $month->yearToDate(),
         );
     }

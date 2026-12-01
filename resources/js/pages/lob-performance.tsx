@@ -15,6 +15,7 @@ import {
     TableHeader,
     TableRow,
 } from '@/components/ui/table';
+import { fillColor } from '@/lib/chart-colors';
 import { formatMoney, formatNumber, MONTHS } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import { dashboard } from '@/routes';
@@ -140,7 +141,7 @@ function LobTable({ filter, report }: { filter: Filter; report: Report }) {
                                     <span
                                         className="size-2.5 shrink-0 rounded-[3px]"
                                         style={{
-                                            background: `var(--${row.color})`,
+                                            background: fillColor(row.color),
                                         }}
                                     />
                                     {row.name}

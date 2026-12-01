@@ -213,3 +213,32 @@ test('lists in the query string are ignored', function (string $route, string $p
     ['dashboard', 'years'], ['lob-performance', 'years'], ['trends', 'years'], ['details.index', 'tab'],
     ['details.export', 'tab'], ['imports.index', 'search'], ['users.index', 'sort'], ['lob-mappings.index', 'tab'],
 ]);
+
+test('trends carry the monthly targets of the last selected year', function (string $route, string $prefix) {
+    $import = ($this->data)();
+    $import->finances()->where('list', 'Revenue Company Total')->where('tahun', 2026)->update(['februari_target' => 90]);
+
+    $this->actingAs(User::factory()->create())
+        ->get(route($route, ['years' => '2025,2026', 'month' => 2]))
+        ->assertInertia(fn (Assert $page) => $page->loadDeferredProps(fn (Assert $reload) => $reload
+            ->where("{$prefix}.targets.revenue", fn ($values) => abs($values[0] - 80) < 0.001 && abs($values[1] - 90) < 0.001 && count($values) === 2)
+            ->where("{$prefix}.targets.cost", fn ($values) => abs($values[0] - 0.1) < 0.001 && abs($values[1] - 8 / 90) < 0.001)
+            ->missing("{$prefix}.targets.tad")));
+})->with([['dashboard', 'report.trend'], ['trends', 'report']]);
+
+test('every lob is shown in the contribution, however many there are', function () {
+    $import = ($this->data)();
+
+    foreach (range(1, 9) as $number) {
+        ($this->finance)($import, "Revenue Total LOB X{$number}", 2026, 1, 1);
+        LobMapping::factory()->for(Lob::factory()->create(['sort_order' => 10 + $number]))->create([
+            'sheet' => LobMappingSheet::Finance, 'metric' => LobMetric::Revenue, 'source_value' => "Revenue Total LOB X{$number}",
+        ]);
+    }
+
+    $this->actingAs(User::factory()->create())
+        ->get(route('dashboard', ['years' => '2026']))
+        ->assertInertia(fn (Assert $page) => $page->loadDeferredProps(fn (Assert $reload) => $reload
+            ->has('report.contribution.items', 11)
+            ->where('report.contribution.items.10.isRest', true)));
+});

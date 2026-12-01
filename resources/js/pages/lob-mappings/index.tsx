@@ -2,6 +2,7 @@ import { router, useForm } from '@inertiajs/react';
 import { CircleCheck, Pencil, Plus, Trash2, TriangleAlert } from 'lucide-react';
 import { useState } from 'react';
 import type { FormEvent } from 'react';
+import { ColorPicker } from '@/components/color-picker';
 import { DataTable } from '@/components/data-table';
 import type { ActiveFilter, DataTableColumn } from '@/components/data-table';
 import { EmptyState } from '@/components/empty-state';
@@ -42,7 +43,7 @@ import {
 } from '@/components/ui/select';
 import { Spinner } from '@/components/ui/spinner';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
+import { fillColor } from '@/lib/chart-colors';
 import { reportFormErrors } from '@/lib/form-errors';
 import { formatNumber } from '@/lib/format';
 import { dashboard } from '@/routes';
@@ -91,7 +92,7 @@ function LobName({ name, color }: { name: string; color: string }) {
         <span className="flex items-center gap-2">
             <span
                 className="size-2.5 shrink-0 rounded-[3px]"
-                style={{ background: `var(--${color})` }}
+                style={{ background: fillColor(color) }}
             />
             {name}
         </span>
@@ -185,9 +186,7 @@ export default function LobMappings({ tab, unmapped, lobs, mappings }: Props) {
             {editing && (
                 <LobDialog
                     lob={editing === 'new' ? null : editing}
-                    nextOrder={
-                        Math.max(0, ...lobs.map((lob) => lob.sort_order)) + 1
-                    }
+                    lobs={lobs}
                     onClose={() => setEditing(null)}
                 />
             )}
@@ -544,7 +543,7 @@ function LobTable({
             cell: (lob) => (
                 <span
                     className="block size-5 rounded-[6px]"
-                    style={{ background: `var(--${lob.color})` }}
+                    style={{ background: fillColor(lob.color) }}
                 />
             ),
         },
@@ -644,18 +643,23 @@ function LobTable({
 
 function LobDialog({
     lob,
-    nextOrder,
+    lobs,
     onClose,
 }: {
     lob: Lob | null;
-    nextOrder: number;
+    lobs: Lob[];
     onClose: () => void;
 }) {
+    const lastOrder = Math.max(0, ...lobs.map((item) => item.sort_order));
+    const freeColor = Array.from(
+        { length: 8 },
+        (_, number) => `chart-${number + 1}`,
+    ).find((color) => lobs.every((item) => item.color !== color));
     const form = useForm({
         code: lob?.code ?? '',
         name: lob?.name ?? '',
-        color: lob?.color ?? 'chart-1',
-        sort_order: String(lob?.sort_order ?? nextOrder),
+        color: lob?.color ?? freeColor ?? 'chart-1',
+        sort_order: String(lob?.sort_order ?? Math.min(lastOrder + 1, 255)),
     });
 
     const submit = (event: FormEvent) => {
@@ -717,35 +721,19 @@ function LobDialog({
                             required
                             error={form.errors.color}
                         >
-                            <ToggleGroup
+                            <ColorPicker
                                 id="color"
-                                type="single"
-                                aria-label="Warna"
-                                className="w-full flex-wrap justify-between rounded-2xl"
                                 value={form.data.color}
-                                onValueChange={(value: string) =>
-                                    value && form.setData('color', value)
-                                }
-                            >
-                                {Array.from(
-                                    { length: 8 },
-                                    (_, number) => `chart-${number + 1}`,
-                                ).map((color, number) => (
-                                    <ToggleGroupItem
-                                        key={color}
-                                        value={color}
-                                        aria-label={`Warna ${number + 1}`}
-                                        className="px-2"
-                                    >
-                                        <span
-                                            className="size-5 rounded-full ring-2 ring-card"
-                                            style={{
-                                                background: `var(--${color})`,
-                                            }}
-                                        />
-                                    </ToggleGroupItem>
-                                ))}
-                            </ToggleGroup>
+                                onChange={(color) => {
+                                    form.clearErrors('color');
+                                    form.setData('color', color);
+                                }}
+                                others={lobs.filter(
+                                    (other) => other.id !== lob?.id,
+                                )}
+                                disabled={form.processing}
+                                invalid={Boolean(form.errors.color)}
+                            />
                         </FormField>
                         <TextField
                             id="sort_order"

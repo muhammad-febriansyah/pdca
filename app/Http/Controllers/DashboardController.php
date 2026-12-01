@@ -21,7 +21,7 @@ class DashboardController extends Controller
             'hasData' => ! $data->isEmpty(),
             'report' => Inertia::defer(fn () => $data->isEmpty() ? null : [
                 'kpis' => $this->kpis($data, $filter),
-                'trend' => $this->trend($data, $filter),
+                'trend' => $data->trend($filter),
                 'lobs' => $this->lobs($data, $filter),
                 'contribution' => $this->contribution($data, $filter),
             ]),
@@ -79,24 +79,6 @@ class DashboardController extends Controller
     }
 
     /**
-     * @return array<string, list<array{year: int, values: list<int|float|null>}>>
-     */
-    private function trend(DashboardData $data, DashboardFilter $filter): array
-    {
-        $perYear = fn (callable $values) => array_map(
-            fn (int $year) => ['year' => $year, 'values' => $values($year)],
-            $filter->years,
-        );
-
-        return [
-            'revenue' => $perYear(fn (int $year) => $data->series([DashboardData::REVENUE], $year, $filter->month)),
-            'grossMargin' => $perYear(fn (int $year) => $data->series([DashboardData::GROSS_MARGIN], $year, $filter->month)),
-            'tad' => $perYear(fn (int $year) => $data->tadSeries($year, $filter->month)),
-            'cost' => $perYear(fn (int $year) => $data->costSeries([DashboardData::OPEX], [DashboardData::REVENUE], $year, $filter->month)),
-        ];
-    }
-
-    /**
      * @return list<array<string, mixed>>
      */
     private function lobs(DashboardData $data, DashboardFilter $filter): array
@@ -116,7 +98,7 @@ class DashboardController extends Controller
     /**
      * Share of every LOB in the company revenue. What no LOB covers is shown as "Lainnya".
      *
-     * @return array{total: float|null, items: list<array{name: string, color: string, value: float, share: float|null}>}
+     * @return array{total: float|null, items: list<array{name: string, color: string, value: float, isRest: bool, share: float|null}>}
      */
     private function contribution(DashboardData $data, DashboardFilter $filter): array
     {
@@ -128,20 +110,20 @@ class DashboardController extends Controller
             $value = $data->total($data->labels($lob, LobMetric::Revenue), $year, $filter->month);
 
             if ($value !== null) {
-                $items[] = ['name' => $lob->name, 'color' => $lob->color, 'value' => $value];
+                $items[] = ['name' => $lob->name, 'color' => $lob->color, 'value' => $value, 'isRest' => false];
             }
         }
 
-        $shown = array_slice($items, 0, 8);
-        $rest = $total === null ? 0.0 : $total - array_sum(array_column($shown, 'value'));
+        $rest = $total === null ? 0.0 : $total - array_sum(array_column($items, 'value'));
 
-        if ($rest > 0) {
-            $shown[] = ['name' => 'Lainnya', 'color' => 'chart-neutral', 'value' => $rest];
+        // Less than a rupiah is only rounding.
+        if ($rest >= 1) {
+            $items[] = ['name' => 'Lainnya', 'color' => 'chart-neutral', 'value' => $rest, 'isRest' => true];
         }
 
         return [
             'total' => $total,
-            'items' => array_map(fn (array $item) => [...$item, 'share' => $data->ratio($item['value'], $total)], $shown),
+            'items' => array_map(fn (array $item) => [...$item, 'share' => $data->ratio($item['value'], $total)], $items),
         ];
     }
 }

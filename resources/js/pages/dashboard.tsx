@@ -4,7 +4,9 @@ import type { LucideIcon } from 'lucide-react';
 import { useState } from 'react';
 import { AchievementBar } from '@/components/achievement-bar';
 import { ChangeBadge } from '@/components/change-badge';
-import { AchievementRing, DonutChart, TrendChart } from '@/components/charts';
+import { TrendChart } from '@/components/charts';
+import { ContributionBars } from '@/components/contribution-bars';
+import type { Contribution } from '@/components/contribution-bars';
 import { DashboardFilters } from '@/components/dashboard-filters';
 import { MissingDataAlert } from '@/components/missing-data-alert';
 import { NoDataCard } from '@/components/no-data-card';
@@ -21,6 +23,7 @@ import {
     TableRow,
 } from '@/components/ui/table';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { fillColor } from '@/lib/chart-colors';
 import { formatMoney, formatNumber, formatPercent, MONTHS } from '@/lib/format';
 import { dashboard } from '@/routes';
 import type { Filter, Kpi, Trend } from '@/types/dashboard';
@@ -38,12 +41,7 @@ type Report = {
     }[];
     contribution: {
         total: number | null;
-        items: {
-            name: string;
-            color: string;
-            value: number;
-            share: number | null;
-        }[];
+        items: Contribution[];
     };
 };
 
@@ -59,22 +57,18 @@ const ICONS: Record<Kpi['key'], LucideIcon> = {
 const METRICS = {
     revenue: {
         label: 'Revenue',
-        unit: 'billion',
         description: 'Dalam Rp miliar',
     },
     grossMargin: {
         label: 'Gross Margin',
-        unit: 'billion',
         description: 'Dalam Rp miliar',
     },
     tad: {
         label: 'TAD',
-        unit: 'people',
         description: 'Orang, posisi akhir bulan',
     },
     cost: {
         label: 'Cost',
-        unit: 'percent',
         description: 'Opex dibagi Revenue, %',
     },
 } as const;
@@ -136,46 +130,52 @@ function DashboardReport({
 
                     return (
                         <Card key={item.key}>
-                            <CardContent className="flex items-start justify-between gap-3">
-                                <div className="flex min-w-0 flex-col items-start gap-2">
-                                    <div className="flex items-center gap-2.5 text-sm font-semibold">
-                                        <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-accent text-primary [&_svg]:size-4.5">
-                                            <Icon />
-                                        </span>
-                                        {item.name}
-                                    </div>
-                                    <p className="text-[28px] leading-9 font-bold whitespace-nowrap md:max-lg:text-2xl">
-                                        {formatKpi(item, item.value)}
-                                    </p>
-                                    {filter.years.length > 1 && (
-                                        <ChangeBadge
-                                            value={item.change}
-                                            lowerIsBetter={item.lowerIsBetter}
-                                            unit={
-                                                item.key === 'cost'
-                                                    ? 'point'
-                                                    : 'percent'
-                                            }
-                                        />
-                                    )}
-                                    <p className="text-xs text-muted-foreground">
-                                        {item.history.length > 0
-                                            ? item.history
-                                                  .map(
-                                                      (past) =>
-                                                          `${past.year}: ${formatKpi(item, past.value)}`,
-                                                  )
-                                                  .join(' · ')
-                                            : `Tahun ${year}`}
-                                    </p>
+                            <CardContent className="flex h-full flex-col items-start gap-2">
+                                <div className="flex items-center gap-2.5 text-sm font-semibold">
+                                    <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-accent text-primary [&_svg]:size-4.5">
+                                        <Icon />
+                                    </span>
+                                    {item.name}
                                 </div>
-                                {item.achievement !== null && (
-                                    <AchievementRing
-                                        value={item.achievement}
+                                <p className="text-[28px] leading-9 font-bold whitespace-nowrap">
+                                    {formatKpi(item, item.value)}
+                                </p>
+                                {filter.years.length > 1 && (
+                                    <ChangeBadge
+                                        value={item.change}
                                         lowerIsBetter={item.lowerIsBetter}
-                                        label={item.name}
+                                        unit={
+                                            item.key === 'cost'
+                                                ? 'point'
+                                                : 'percent'
+                                        }
                                     />
                                 )}
+                                <p className="text-xs text-muted-foreground">
+                                    {item.history.length > 0
+                                        ? item.history
+                                              .map(
+                                                  (past) =>
+                                                      `${past.year}: ${formatKpi(item, past.value)}`,
+                                              )
+                                              .join(' · ')
+                                        : `Tahun ${year}`}
+                                </p>
+                                <div className="mt-auto w-full pt-2">
+                                    {item.achievement === null ? (
+                                        <p className="text-xs text-muted-foreground">
+                                            {item.key === 'tad'
+                                                ? 'Target TAD tidak ada di Excel'
+                                                : 'Belum ada target'}
+                                        </p>
+                                    ) : (
+                                        <AchievementBar
+                                            detail
+                                            value={item.achievement}
+                                            lowerIsBetter={item.lowerIsBetter}
+                                        />
+                                    )}
+                                </div>
                             </CardContent>
                         </Card>
                     );
@@ -204,14 +204,17 @@ function DashboardReport({
                     }
                 >
                     <TrendChart
-                        series={report.trend[metric]}
+                        trend={report.trend}
+                        metric={metric}
                         filter={filter}
-                        unit={METRICS[metric].unit}
                         label={`Tren bulanan ${METRICS[metric].label}`}
                     />
                 </SectionCard>
 
-                <SectionCard title="Pencapaian vs target" description={period}>
+                <SectionCard
+                    title="Pencapaian vs target"
+                    description={`${period}. Garis tegak = target.`}
+                >
                     <Table>
                         <TableHeader>
                             <TableRow>
@@ -262,7 +265,7 @@ function DashboardReport({
                                     <span
                                         className="size-2.5 shrink-0 rounded-[3px]"
                                         style={{
-                                            background: `var(--${lob.color})`,
+                                            background: fillColor(lob.color),
                                         }}
                                     />
                                     {lob.name}
@@ -290,35 +293,9 @@ function DashboardReport({
 
                 <SectionCard
                     title="Kontribusi Revenue"
-                    description="Dari total Revenue perusahaan"
+                    description={`Dari total Revenue perusahaan ${formatMoney(report.contribution.total)}`}
                 >
-                    <div className="flex flex-wrap items-center justify-center gap-6">
-                        <DonutChart
-                            items={report.contribution.items}
-                            total={report.contribution.total}
-                        />
-                        <ul className="flex min-w-40 flex-1 flex-col gap-2 text-sm">
-                            {report.contribution.items.map((item) => (
-                                <li
-                                    key={item.name}
-                                    className="flex items-center gap-2"
-                                >
-                                    <span
-                                        className="size-2.5 shrink-0 rounded-[3px]"
-                                        style={{
-                                            background: `var(--${item.color})`,
-                                        }}
-                                    />
-                                    <span className="truncate">
-                                        {item.name}
-                                    </span>
-                                    <span className="ml-auto font-semibold">
-                                        {formatPercent(item.share)}
-                                    </span>
-                                </li>
-                            ))}
-                        </ul>
-                    </div>
+                    <ContributionBars items={report.contribution.items} />
                 </SectionCard>
             </div>
 

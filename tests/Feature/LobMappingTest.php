@@ -53,6 +53,12 @@ test('a lob can be added with a normalized code', function () {
     $this->assertDatabaseHas('lobs', ['code' => 'LOB BARU', 'name' => 'Baru', 'color' => 'chart-3', 'sort_order' => 8]);
 });
 
+test('a lob can have a custom color', function () {
+    $this->post(route('lobs.store'), ['code' => 'BARU', 'name' => 'Baru', 'color' => ' #0F766E ', 'sort_order' => 8])->assertSessionHasNoErrors();
+
+    $this->assertDatabaseHas('lobs', ['code' => 'BARU', 'color' => '#0f766e']);
+});
+
 test('invalid lob data is refused', function (array $data, string $field) {
     Lob::factory()->create(['code' => 'CCCM']);
 
@@ -62,6 +68,11 @@ test('invalid lob data is refused', function (array $data, string $field) {
     'missing code' => [['code' => ''], 'code'],
     'missing name' => [['name' => ''], 'name'],
     'unknown color' => [['color' => 'red'], 'color'],
+    'color outside the palette' => [['color' => 'chart-9'], 'color'],
+    'incomplete color code' => [['color' => '#0f7'], 'color'],
+    'color code with more behind it' => [['color' => '#0f766e;x'], 'color'],
+    'color too light for a white card' => [['color' => '#ffff00'], 'color'],
+    'color given as a list' => [['color' => ['#0f766e']], 'color'],
     'order too low' => [['sort_order' => 0], 'sort_order'],
 ]);
 

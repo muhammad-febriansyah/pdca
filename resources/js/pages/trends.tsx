@@ -26,25 +26,21 @@ const CHARTS = [
         key: 'revenue',
         title: 'Revenue',
         description: 'Rp miliar',
-        unit: 'billion',
     },
     {
         key: 'grossMargin',
         title: 'Gross Margin',
         description: 'Rp miliar',
-        unit: 'billion',
     },
     {
         key: 'tad',
         title: 'TAD',
         description: 'Orang, posisi akhir bulan',
-        unit: 'people',
     },
     {
         key: 'cost',
         title: 'Cost',
         description: 'Opex dibagi Revenue, %',
-        unit: 'percent',
     },
 ] as const;
 
@@ -121,11 +117,10 @@ export default function Trends({ filter, hasData, lobs, lob, report }: Props) {
                                     >
                                         {hasValues(report[chart.key]) ? (
                                             <TrendChart
-                                                series={report[chart.key]}
+                                                trend={report}
+                                                metric={chart.key}
                                                 filter={filter}
-                                                unit={chart.unit}
                                                 label={`Tren ${chart.title}`}
-                                                height={260}
                                             />
                                         ) : (
                                             <EmptyState
