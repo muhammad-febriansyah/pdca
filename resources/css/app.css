@@ -1,0 +1,185 @@
+@import 'tailwindcss';
+
+@import 'tw-animate-css';
+
+@source '../views';
+@source '../../vendor/laravel/framework/src/Illuminate/Pagination/resources/views/*.blade.php';
+
+/* Light only: leftover dark: utilities must never match, whatever the device theme is. */
+@custom-variant dark (&:is([data-theme='never'] *));
+
+@theme {
+    --font-sans:
+        'Poppins', ui-sans-serif, system-ui, sans-serif, 'Apple Color Emoji',
+        'Segoe UI Emoji', 'Segoe UI Symbol', 'Noto Color Emoji';
+
+    --font-numeric: var(--font-sans);
+
+    --radius-lg: var(--radius);
+    --radius-md: calc(var(--radius) - 2px);
+    --radius-sm: calc(var(--radius) - 4px);
+
+    --color-background: var(--background);
+    --color-foreground: var(--foreground);
+
+    --color-card: var(--card);
+    --color-card-foreground: var(--card-foreground);
+
+    --color-popover: var(--popover);
+    --color-popover-foreground: var(--popover-foreground);
+
+    --color-primary: var(--primary);
+    --color-primary-foreground: var(--primary-foreground);
+
+    --color-secondary: var(--secondary);
+    --color-secondary-foreground: var(--secondary-foreground);
+
+    --color-muted: var(--muted);
+    --color-muted-foreground: var(--muted-foreground);
+
+    --color-accent: var(--accent);
+    --color-accent-foreground: var(--accent-foreground);
+
+    --color-destructive: var(--destructive);
+    --color-destructive-foreground: var(--destructive-foreground);
+
+    --color-border: var(--border);
+    --color-input: var(--input);
+    --color-ring: var(--ring);
+
+    --color-primary-hover: var(--primary-hover);
+    --color-field: var(--field);
+    --color-primary-ring: var(--primary-ring);
+    --color-success: var(--success);
+    --color-success-soft: var(--success-soft);
+    --color-warning: var(--warning);
+    --color-warning-soft: var(--warning-soft);
+    --color-danger: var(--danger);
+    --color-danger-soft: var(--danger-soft);
+
+    --shadow-float: 0 8px 24px rgb(52 54 74 / 0.1);
+
+    --color-chart-1: var(--chart-1);
+    --color-chart-2: var(--chart-2);
+    --color-chart-3: var(--chart-3);
+    --color-chart-4: var(--chart-4);
+    --color-chart-5: var(--chart-5);
+    --color-chart-6: var(--chart-6);
+    --color-chart-7: var(--chart-7);
+    --color-chart-8: var(--chart-8);
+    --color-chart-neutral: var(--chart-neutral);
+
+    --color-sidebar: var(--sidebar);
+    --color-sidebar-foreground: var(--sidebar-foreground);
+    --color-sidebar-primary: var(--sidebar-primary);
+    --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+    --color-sidebar-accent: var(--sidebar-accent);
+    --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+    --color-sidebar-border: var(--sidebar-border);
+    --color-sidebar-ring: var(--sidebar-ring);
+}
+
+:root {
+    --background: #f6f8fe;
+    --foreground: #34364a;
+    --card: #ffffff;
+    --card-foreground: #34364a;
+    --popover: #ffffff;
+    --popover-foreground: #34364a;
+    --primary: #2347fa;
+    --primary-hover: #1a38d1;
+    --primary-foreground: #ffffff;
+    --secondary: #e5e9f2;
+    --secondary-foreground: #34364a;
+    --muted: #f0f3fa;
+    --muted-foreground: #626579;
+    --accent: #e8edff;
+    --accent-foreground: #2347fa;
+    --destructive: #c4203a;
+    --destructive-foreground: #c4203a;
+    --border: #e5e9f2;
+    --input: #e5e9f2;
+    --field: #e5e9f2;
+    --ring: #2347fa;
+    --primary-ring: #3154fb;
+
+    --success: #0f7a52;
+    --success-soft: #e3f6ee;
+    --warning: #8a5a00;
+    --warning-soft: #fff3d6;
+    --toast-warning: #c2410c;
+    --danger: #c4203a;
+    --danger-soft: #fde8eb;
+
+    --sidebar: #ffffff;
+    --sidebar-foreground: #34364a;
+    --sidebar-primary: #2347fa;
+    --sidebar-primary-foreground: #ffffff;
+    --sidebar-accent: #e8edff;
+    --sidebar-accent-foreground: #2347fa;
+    --sidebar-border: #e5e9f2;
+    --sidebar-ring: #2347fa;
+
+    --chart-1: #2347fa;
+    --chart-2: #e8730c;
+    --chart-3: #c026a3;
+    --chart-4: #e87ba4;
+    --chart-5: #9a5b13;
+    --chart-6: #0d9488;
+    --chart-7: #8b5cf6;
+    --chart-8: #c99700;
+    --chart-neutral: #858aa3;
+
+    --radius: 0.75rem;
+}
+
+@layer base {
+    * {
+        @apply border-border outline-ring/50;
+    }
+
+    body {
+        @apply bg-background text-foreground;
+    }
+}
+
+@layer base {
+    html {
+        color-scheme: light;
+        scroll-behavior: smooth;
+        scroll-padding-top: 5rem;
+    }
+
+    /* Inertia scrolls to the top on every visit; that jump must not be animated. */
+    html[data-navigating] {
+        scroll-behavior: auto;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+        html {
+            scroll-behavior: auto;
+        }
+
+        *,
+        *::before,
+        *::after {
+            animation-duration: 0.01ms !important;
+            animation-iteration-count: 1 !important;
+            transition-duration: 0.01ms !important;
+        }
+    }
+}
+
+/* Concentric arcs taken from the rings inside the SIMGROUP pin. */
+@utility brand-rings {
+    pointer-events: none;
+    aspect-ratio: 1;
+    border-radius: 9999px;
+    background: repeating-radial-gradient(
+        circle,
+        transparent 0 54px,
+        var(--rings, var(--accent)) 55px 81px,
+        transparent 82px 108px
+    );
+    mask: radial-gradient(circle closest-side, #000 99.5%, transparent);
+}

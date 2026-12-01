@@ -1,0 +1,23 @@
+export type Filter = {
+    years: number[];
+    month: number;
+    availableYears: number[];
+};
+
+export type YearSeries = { year: number; values: (number | null)[] };
+
+export type Kpi = {
+    key: 'revenue' | 'grossMargin' | 'tad' | 'cost';
+    name: string;
+    value: number | null;
+    target: number | null;
+    achievement: number | null;
+    change: number | null;
+    history: { year: number; value: number | null }[];
+    lowerIsBetter: boolean;
+};
+
+export type Trend = Record<
+    'revenue' | 'grossMargin' | 'tad' | 'cost',
+    YearSeries[]
+>;

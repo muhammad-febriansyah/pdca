@@ -1,0 +1,212 @@
+<?php
+
+namespace App\Actions\Dashboard;
+
+use App\Enums\LobMappingSheet;
+use App\Enums\LobMetric;
+use App\Enums\Month;
+use App\Models\Import;
+use App\Models\Lob;
+use App\Models\LobMapping;
+use App\Models\MasterClosingTad;
+use App\Models\MasterFinance;
+use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Cache;
+
+/**
+ * Figures of the active import. Money comes from MASTER FINANCE, headcount is
+ * the number of distinct active SIMID in a month of MASTER CLOSING TAD.
+ */
+class DashboardData
+{
+    public const string REVENUE = 'Revenue Company Total';
+
+    public const string GROSS_MARGIN = 'Gross Margin Company Total';
+
+    public const string OPEX = 'Opex Company Total';
+
+    private ?Import $import;
+
+    /** @var array<int, array<string, MasterFinance>> */
+    private array $finance = [];
+
+    /** @var array<int, array<string, array<string, int>>> */
+    private array $headcount = [];
+
+    /** @var Collection<int, Lob> */
+    private Collection $lobs;
+
+    public function __construct()
+    {
+        $this->import = Import::active()->latest('id')->first();
+        $this->lobs = Lob::with('mappings')->orderBy('sort_order')->orderBy('id')->get();
+
+        if ($this->import === null) {
+            return;
+        }
+
+        foreach ($this->import->finances()->orderBy('row_number')->get() as $row) {
+            $this->finance[$row->tahun][mb_strtolower($row->list)] = $row;
+        }
+
+        $this->headcount = $this->headcount($this->import);
+    }
+
+    public function isEmpty(): bool
+    {
+        return $this->finance === [];
+    }
+
+    /**
+     * @return list<int>
+     */
+    public function years(): array
+    {
+        $years = array_keys($this->finance);
+        sort($years);
+
+        return $years;
+    }
+
+    /**
+     * @return Collection<int, Lob>
+     */
+    public function lobs(): Collection
+    {
+        return $this->lobs;
+    }
+
+    /**
+     * Year-to-date total, or null when the label or every month is missing.
+     *
+     * @param  list<string>  $labels
+     */
+    public function total(array $labels, int $year, Month $month, string $kind = 'actual'): ?float
+    {
+        $total = null;
+
+        foreach ($month->yearToDate() as $current) {
+            $value = $this->value($labels, $year, $current, $kind);
+
+            if ($value !== null) {
+                $total = ($total ?? 0.0) + $value;
+            }
+        }
+
+        return $total;
+    }
+
+    /**
+     * @param  list<string>  $labels
+     * @return list<float|null>
+     */
+    public function series(array $labels, int $year, Month $month): array
+    {
+        return array_map(fn (Month $current) => $this->value($labels, $year, $current), $month->yearToDate());
+    }
+
+    /**
+     * Opex as a share of revenue, per month.
+     *
+     * @param  list<string>  $opex
+     * @param  list<string>  $revenue
+     * @return list<float|null>
+     */
+    public function costSeries(array $opex, array $revenue, int $year, Month $month): array
+    {
+        return array_map(
+            fn (Month $current) => $this->ratio($this->value($opex, $year, $current), $this->value($revenue, $year, $current)),
+            $month->yearToDate(),
+        );
+    }
+
+    public function tad(int $year, Month $month, ?Lob $lob = null): ?int
+    {
+        $counts = $this->headcount[$year][$month->periode()] ?? [];
+
+        if ($lob !== null) {
+            $counts = array_intersect_key($counts, array_flip($this->labels($lob, LobMetric::Tad)));
+        }
+
+        return $counts === [] ? null : array_sum($counts);
+    }
+
+    /**
+     * @return list<int|null>
+     */
+    public function tadSeries(int $year, Month $month, ?Lob $lob = null): array
+    {
+        return array_map(fn (Month $current) => $this->tad($year, $current, $lob), $month->yearToDate());
+    }
+
+    /**
+     * The names a LOB has in the workbook, in lower case.
+     *
+     * @return list<string>
+     */
+    public function labels(Lob $lob, LobMetric $metric): array
+    {
+        $sheet = $metric === LobMetric::Tad ? LobMappingSheet::Tad : LobMappingSheet::Finance;
+
+        return array_values($lob->mappings
+            ->filter(fn (LobMapping $mapping) => $mapping->sheet === $sheet && $mapping->metric === $metric)
+            ->map(fn (LobMapping $mapping) => mb_strtolower($mapping->source_value))
+            ->all());
+    }
+
+    public function ratio(?float $value, ?float $base): ?float
+    {
+        return $value === null || $base === null || $base === 0.0 ? null : $value / $base;
+    }
+
+    public function growth(int|float|null $from, int|float|null $to): ?float
+    {
+        $ratio = $this->ratio($to, $from);
+
+        return $ratio === null ? null : $ratio - 1;
+    }
+
+    /**
+     * @param  list<string>  $labels
+     */
+    private function value(array $labels, int $year, Month $month, string $kind = 'actual'): ?float
+    {
+        $total = null;
+
+        foreach ($labels as $label) {
+            $value = ($this->finance[$year][mb_strtolower($label)] ?? null)?->getAttribute("{$month->value}_{$kind}");
+
+            if ($value !== null) {
+                $total = ($total ?? 0.0) + (float) $value;
+            }
+        }
+
+        return $total;
+    }
+
+    /**
+     * An import never changes once it is active, so its counts can be cached for good.
+     *
+     * @return array<int, array<string, array<string, int>>>
+     */
+    private function headcount(Import $import): array
+    {
+        return Cache::rememberForever("dashboard.headcount.{$import->id}", function () use ($import): array {
+            $counts = [];
+
+            $rows = MasterClosingTad::query()
+                ->whereBelongsTo($import)
+                ->where('status_pegawai', 'AKTIF')
+                ->groupBy('tahun', 'periode', 'lob_new')
+                ->selectRaw('tahun, periode, lob_new, count(distinct simid) as total')
+                ->toBase()
+                ->get();
+
+            foreach ($rows as $row) {
+                $counts[(int) $row->tahun][$row->periode][mb_strtolower($row->lob_new)] = (int) $row->total;
+            }
+
+            return $counts;
+        });
+    }
+}
