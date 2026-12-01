@@ -6,6 +6,8 @@ use App\Models\Import;
 use App\Models\ImportIssue;
 use App\Models\User;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Storage;
 use Inertia\Testing\AssertableInertia as Assert;
@@ -87,6 +89,17 @@ test('the workbook is deleted once it has been processed', function (bool $isVal
     Storage::disk('local')->assertMissing('imports/data.xlsx');
 })->with(['valid' => [true, ImportStatus::Active], 'invalid' => [false, ImportStatus::Failed]]);
 
+test('figures are calculated ahead of the first visitor', function () {
+    Storage::disk('local')->put('imports/data.xlsx', file_get_contents((new Workbook)->save()));
+    $import = Import::factory()->create(['file_path' => 'imports/data.xlsx']);
+
+    ProcessImport::dispatchSync($import);
+
+    expect($import->refresh()->status)->toBe(ImportStatus::Active)
+        ->and(Cache::has("dashboard.headcount.{$import->id}"))->toBeTrue()
+        ->and(Cache::has("lob-mappings.names.{$import->id}"))->toBeTrue();
+});
+
 test('a job that stops unexpectedly cleans up after itself', function () {
     Storage::disk('local')->put('imports/data.xlsx', 'isi');
     $import = Import::factory()->create(['file_path' => 'imports/data.xlsx', 'status' => ImportStatus::Processing]);
@@ -129,4 +142,25 @@ test('the report of an import is loaded on request', function () {
         ->assertInertia(fn (Assert $page) => $page
             ->missing('report')
             ->reloadOnly('report', fn (Assert $reload) => $reload->where('report.issues.0.message', 'SIMID kosong.')));
+});
+
+test('the number of queries does not grow with the history', function () {
+    $countQueries = function (): int {
+        DB::flushQueryLog();
+        DB::enableQueryLog();
+
+        $this->get(route('imports.index'))->assertInertia(fn (Assert $page) => $page
+            ->loadDeferredProps(fn (Assert $reload) => $reload->has('imports.data')));
+
+        return count(DB::getQueryLog());
+    };
+
+    $this->actingAs(User::factory()->create());
+
+    Import::factory()->count(2)->create();
+    $few = $countQueries();
+
+    Import::factory()->count(6)->create();
+
+    expect($countQueries())->toBeLessThanOrEqual($few);
 });

@@ -17,6 +17,14 @@ class UnmappedLobs
      */
     public function get(): array
     {
+        return once(fn (): array => $this->find());
+    }
+
+    /**
+     * @return list<array{name: string, rows: int, years: list<int>}>
+     */
+    private function find(): array
+    {
         $import = Import::active()->latest('id')->first();
 
         if ($import === null) {

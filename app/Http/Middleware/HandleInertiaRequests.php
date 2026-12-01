@@ -38,6 +38,8 @@ class HandleInertiaRequests extends Middleware
      */
     public function share(Request $request): array
     {
+        $unmappedLobs = app(UnmappedLobs::class);
+
         return [
             ...parent::share($request),
             'name' => config('app.name'),
@@ -45,8 +47,8 @@ class HandleInertiaRequests extends Middleware
             'auth' => [
                 'user' => $request->user(),
             ],
-            'unmappedLobCount' => fn () => $request->user() === null ? 0 : count(app(UnmappedLobs::class)->get()),
-            'notifications' => fn () => $request->user() === null ? [] : app(RecentNotifications::class)->get(),
+            'unmappedLobCount' => fn () => $request->user() === null ? 0 : count($unmappedLobs->get()),
+            'notifications' => fn () => $request->user() === null ? [] : (new RecentNotifications($unmappedLobs))->get(),
             'sidebarOpen' => ! $request->hasCookie('sidebar_state') || $request->cookie('sidebar_state') === 'true',
         ];
     }

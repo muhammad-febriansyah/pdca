@@ -30,8 +30,8 @@ class DashboardData
     /** @var array<int, array<string, MasterFinance>> */
     private array $finance = [];
 
-    /** @var array<int, array<string, array<string, int>>> */
-    private array $headcount = [];
+    /** @var array<int, array<string, array<string, int>>>|null */
+    private ?array $headcount = null;
 
     /** @var Collection<int, Lob> */
     private Collection $lobs;
@@ -48,8 +48,6 @@ class DashboardData
         foreach ($this->import->finances()->orderBy('row_number')->get() as $row) {
             $this->finance[$row->tahun][mb_strtolower($row->list)] = $row;
         }
-
-        $this->headcount = $this->headcount($this->import);
     }
 
     public function isEmpty(): bool
@@ -122,7 +120,7 @@ class DashboardData
 
     public function tad(int $year, Month $month, ?Lob $lob = null): ?int
     {
-        $counts = $this->headcount[$year][$month->periode()] ?? [];
+        $counts = $this->headcount()[$year][$month->periode()] ?? [];
 
         if ($lob !== null) {
             $counts = array_intersect_key($counts, array_flip($this->labels($lob, LobMetric::Tad)));
@@ -185,13 +183,27 @@ class DashboardData
     }
 
     /**
+     * Calculate what the first visitor after an import would otherwise wait for.
+     */
+    public function warm(): void
+    {
+        $this->headcount();
+    }
+
+    /**
      * An import never changes once it is active, so its counts can be cached for good.
      *
      * @return array<int, array<string, array<string, int>>>
      */
-    private function headcount(Import $import): array
+    private function headcount(): array
     {
-        return Cache::rememberForever("dashboard.headcount.{$import->id}", function () use ($import): array {
+        $import = $this->import;
+
+        if ($import === null) {
+            return [];
+        }
+
+        return $this->headcount ??= Cache::rememberForever("dashboard.headcount.{$import->id}", function () use ($import): array {
             $counts = [];
 
             $rows = MasterClosingTad::query()

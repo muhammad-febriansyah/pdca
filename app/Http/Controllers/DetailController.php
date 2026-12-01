@@ -7,11 +7,11 @@ use App\Enums\Month;
 use App\Models\Import;
 use App\Models\MasterClosingTad;
 use App\Models\MasterFinance;
-use Illuminate\Contracts\Database\Query\Expression;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
+use Illuminate\Pagination\LengthAwarePaginator;
+use Illuminate\Pagination\Paginator;
 use Illuminate\Support\Facades\Cache;
-use Illuminate\Support\Facades\DB;
 use Inertia\Inertia;
 use Inertia\Response;
 use Symfony\Component\HttpFoundation\StreamedResponse;
@@ -123,12 +123,37 @@ class DetailController extends Controller
         $filters = $this->tableFilters($request, ['periode', 'simid'], 'periode', perPage: 25);
 
         return [
-            'rows' => $this->tadQuery($import, $request, $filters)
-                ->paginate($filters['perPage'], ['id', ...self::TAD_COLUMNS])
-                ->withQueryString(),
+            'rows' => $this->tadPage($import, $request, $filters),
             'filters' => [...$filters, ...$request->only(array_keys(self::TAD_FILTERS))],
             'options' => $this->tadOptions($import),
         ];
+    }
+
+    /**
+     * Find the page by id first, which an index answers on its own, and read the
+     * wide rows only for what is shown.
+     *
+     * @param  array{search: string, sort: string, direction: 'asc'|'desc', perPage: int}  $filters
+     * @return LengthAwarePaginator<int, MasterClosingTad>
+     */
+    private function tadPage(Import $import, Request $request, array $filters): LengthAwarePaginator
+    {
+        $periods = $this->tadPeriods($import, $request, $filters);
+        $page = Paginator::resolveCurrentPage();
+        $offset = ($page - 1) * $filters['perPage'];
+
+        $ids = $filters['sort'] === 'simid'
+            ? $this->tadBySimid($import, $request, $filters)->offset($offset)->limit($filters['perPage'])->pluck('id')->all()
+            : $this->tadIdsByPeriod($import, $request, $filters, $periods, $offset);
+
+        $rows = MasterClosingTad::query()
+            ->findMany($ids, ['id', ...self::TAD_COLUMNS])
+            ->sortBy(fn (MasterClosingTad $row) => array_search($row->id, $ids, true))
+            ->values();
+
+        return (new LengthAwarePaginator($rows, array_sum(array_column($periods, 'total')), $filters['perPage'], $page, [
+            'path' => Paginator::resolveCurrentPath(),
+        ]))->withQueryString();
     }
 
     /**
@@ -151,22 +176,82 @@ class DetailController extends Controller
             $query->whereLike('simid', "%{$filters['search']}%");
         }
 
-        if ($filters['sort'] === 'simid') {
-            return $query->orderBy('simid', $filters['direction'])->orderBy('id');
-        }
+        return $query;
+    }
 
-        return $query
-            ->orderBy('tahun', $filters['direction'])
-            ->orderBy($this->monthOrder(), $filters['direction'])
+    /**
+     * @param  array{search: string, sort: string, direction: 'asc'|'desc', perPage: int}  $filters
+     * @return Builder<MasterClosingTad>
+     */
+    private function tadBySimid(Import $import, Request $request, array $filters): Builder
+    {
+        return $this->tadQuery($import, $request, $filters)->orderBy('simid', $filters['direction'])->orderBy('id', $filters['direction']);
+    }
+
+    /**
+     * @param  array{search: string, sort: string, direction: 'asc'|'desc', perPage: int}  $filters
+     * @param  array{tahun: int, periode: string, total: int}  $period
+     * @return Builder<MasterClosingTad>
+     */
+    private function tadOfPeriod(Import $import, Request $request, array $filters, array $period): Builder
+    {
+        return $this->tadQuery($import, $request, $filters)
+            ->where('tahun', $period['tahun'])
+            ->where('periode', $period['periode'])
             ->orderBy('row_number');
     }
 
     /**
-     * Sort periods as months instead of alphabetically.
+     * Periods with their number of matching rows, sorted as months instead of alphabetically.
+     *
+     * @param  array{search: string, sort: string, direction: 'asc'|'desc', perPage: int}  $filters
+     * @return list<array{tahun: int, periode: string, total: int}>
      */
-    private function monthOrder(): Expression
+    private function tadPeriods(Import $import, Request $request, array $filters): array
     {
-        return DB::raw("case periode when 'JANUARI' then 1 when 'FEBRUARI' then 2 when 'MARET' then 3 when 'APRIL' then 4 when 'MEI' then 5 when 'JUNI' then 6 when 'JULI' then 7 when 'AGUSTUS' then 8 when 'SEPTEMBER' then 9 when 'OKTOBER' then 10 when 'NOVEMBER' then 11 else 12 end");
+        $count = fn (): array => array_values($this->tadQuery($import, $request, $filters)
+            ->useIndex('master_closing_tads_listing_index')
+            ->groupBy('tahun', 'periode')
+            ->selectRaw('tahun, periode, count(*) as total')
+            ->toBase()
+            ->get()
+            ->map(fn (object $row) => ['tahun' => (int) $row->tahun, 'periode' => (string) $row->periode, 'total' => (int) $row->total])
+            ->all());
+
+        $isFiltered = implode('', [$filters['search'], ...$request->only(array_keys(self::TAD_FILTERS))]) !== '';
+        $periods = $isFiltered ? $count() : Cache::rememberForever("details.tad-periods.{$import->id}", $count);
+
+        usort($periods, fn (array $a, array $b) => [$a['tahun'], Month::tryFromPeriode($a['periode'])?->number()] <=> [$b['tahun'], Month::tryFromPeriode($b['periode'])?->number()]);
+
+        return $filters['direction'] === 'desc' ? array_reverse($periods) : $periods;
+    }
+
+    /**
+     * Skip whole periods until the page starts, then read it from the periods it covers.
+     *
+     * @param  array{search: string, sort: string, direction: 'asc'|'desc', perPage: int}  $filters
+     * @param  list<array{tahun: int, periode: string, total: int}>  $periods
+     * @return list<int>
+     */
+    private function tadIdsByPeriod(Import $import, Request $request, array $filters, array $periods, int $offset): array
+    {
+        $ids = [];
+
+        foreach ($periods as $period) {
+            $missing = $filters['perPage'] - count($ids);
+
+            if ($missing === 0) {
+                break;
+            }
+
+            if ($offset < $period['total']) {
+                array_push($ids, ...$this->tadOfPeriod($import, $request, $filters, $period)->offset($offset)->limit($missing)->pluck('id')->all());
+            }
+
+            $offset = max(0, $offset - $period['total']);
+        }
+
+        return $ids;
     }
 
     /**
@@ -179,6 +264,7 @@ class DetailController extends Controller
 
             foreach (self::TAD_FILTERS as $parameter => $column) {
                 $options[$parameter] = array_values($import->closingTads()
+                    ->useIndex('master_closing_tads_listing_index')
                     ->whereNotNull($column)
                     ->distinct()
                     ->orderBy($column)
@@ -221,8 +307,17 @@ class DetailController extends Controller
         $number = 0;
         $filters = $this->tableFilters($request, ['periode', 'simid'], 'periode');
 
-        foreach ($this->tadQuery($import, $request, $filters)->toBase()->cursor() as $row) {
-            yield [++$number, ...array_map(fn (string $column) => $row->{$column}, self::TAD_COLUMNS)];
+        $queries = $filters['sort'] === 'simid'
+            ? [$this->tadBySimid($import, $request, $filters)]
+            : array_map(
+                fn (array $period) => $this->tadOfPeriod($import, $request, $filters, $period),
+                $this->tadPeriods($import, $request, $filters),
+            );
+
+        foreach ($queries as $query) {
+            foreach ($query->toBase()->select(self::TAD_COLUMNS)->cursor() as $row) {
+                yield [++$number, ...array_map(fn (string $column) => $row->{$column}, self::TAD_COLUMNS)];
+            }
         }
     }
 

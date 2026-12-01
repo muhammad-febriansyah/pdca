@@ -2,6 +2,8 @@
 
 namespace App\Jobs;
 
+use App\Actions\Dashboard\DashboardData;
+use App\Actions\Dashboard\UnmappedLobs;
 use App\Actions\Imports\ImportWorkbook;
 use App\Enums\ImportIssueLevel;
 use App\Enums\ImportStatus;
@@ -31,7 +33,9 @@ class ProcessImport implements ShouldQueue
         }
 
         try {
-            $importWorkbook->handle($this->import, Storage::disk('local')->path($this->import->file_path));
+            if ($importWorkbook->handle($this->import, Storage::disk('local')->path($this->import->file_path))) {
+                rescue($this->warmCache(...));
+            }
         } catch (OpenSpoutException $exception) {
             report($exception);
             $this->fail($exception);
@@ -59,6 +63,15 @@ class ProcessImport implements ShouldQueue
         $import->update(['status' => ImportStatus::Failed, 'finished_at' => now()]);
 
         $this->removeFile($import);
+    }
+
+    /**
+     * Fill the caches of the new data, so the first visitor does not wait for them.
+     */
+    private function warmCache(): void
+    {
+        app(DashboardData::class)->warm();
+        app(UnmappedLobs::class)->get();
     }
 
     /**

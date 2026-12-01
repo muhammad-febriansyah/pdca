@@ -58,6 +58,38 @@ test('tad rows are filtered on the server', function (array $query, array $expec
     'region' => [['region' => 'REGIONAL 3'], ['C3']],
 ]);
 
+test('a page of tad rows can span periods', function (array $query, array $expected, int $total) {
+    $import = Import::factory()->active()->create();
+
+    foreach ([[2025, 'APRIL', 4], [2025, 'JANUARI', 5], [2026, 'JANUARI', 4]] as [$year, $period, $rows]) {
+        foreach (range(1, $rows) as $number) {
+            MasterClosingTad::factory()->for($import)->create([
+                'tahun' => $year,
+                'periode' => $period,
+                'row_number' => 100 - $number,
+                'simid' => "{$year}-{$period}-{$number}",
+                'area' => $number === 1 ? 'BALI' : 'JAKARTA',
+            ]);
+        }
+    }
+
+    $this->actingAs(User::factory()->create())
+        ->get(route('details.index', ['tab' => 'tad', 'per_page' => 10, ...$query]))
+        ->assertInertia(fn (Assert $page) => $page->loadDeferredProps(fn (Assert $reload) => $reload
+            ->where('tad.rows.total', $total)
+            ->where('tad.rows.data', fn ($rows) => $rows->pluck('simid')->all() === $expected)));
+})->with([
+    'first page' => [[], [
+        '2026-JANUARI-4', '2026-JANUARI-3', '2026-JANUARI-2', '2026-JANUARI-1',
+        '2025-APRIL-4', '2025-APRIL-3', '2025-APRIL-2', '2025-APRIL-1',
+        '2025-JANUARI-5', '2025-JANUARI-4',
+    ], 13],
+    'last page' => [['page' => 2], ['2025-JANUARI-3', '2025-JANUARI-2', '2025-JANUARI-1'], 13],
+    'oldest first, last page' => [['page' => 2, 'sort' => 'periode', 'direction' => 'asc'], ['2026-JANUARI-3', '2026-JANUARI-2', '2026-JANUARI-1'], 13],
+    'filtered' => [['area' => 'BALI'], ['2026-JANUARI-1', '2025-APRIL-1', '2025-JANUARI-1'], 3],
+    'past the end' => [['page' => 9], [], 13],
+]);
+
 test('the page size is limited', function (int $requested, int $used) {
     MasterClosingTad::factory()->for(Import::factory()->active())->create();
 
