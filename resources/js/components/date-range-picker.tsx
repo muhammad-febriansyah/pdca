@@ -7,7 +7,7 @@ import {
     subDays,
 } from 'date-fns';
 import { id } from 'date-fns/locale';
-import { CalendarDays, X } from 'lucide-react';
+import { CalendarDays, CalendarRange, X } from 'lucide-react';
 import { useState } from 'react';
 import type { DateRange } from 'react-day-picker';
 import { Button } from '@/components/ui/button';
@@ -106,6 +106,7 @@ export function DateRangePicker({
                                 className="justify-start"
                                 onClick={() => apply(preset.from, preset.to)}
                             >
+                                <CalendarRange />
                                 {preset.label}
                             </Button>
                         ))}

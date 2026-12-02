@@ -1,5 +1,5 @@
 import { useForm, usePage } from '@inertiajs/react';
-import { Mail, UserRound } from 'lucide-react';
+import { Mail, Save, UserRound } from 'lucide-react';
 import type { FormEvent } from 'react';
 import { AvatarUpload } from '@/components/avatar-upload';
 import { ContactFields } from '@/components/contact-fields';
@@ -59,7 +59,7 @@ export default function Profile() {
                         disabled={form.processing}
                         data-test="update-profile-button"
                     >
-                        {form.processing && <Spinner />}
+                        {form.processing ? <Spinner /> : <Save />}
                         Simpan perubahan
                     </Button>
                 }

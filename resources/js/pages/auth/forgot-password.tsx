@@ -1,5 +1,5 @@
 import { Form, Head } from '@inertiajs/react';
-import { CircleCheck, Mail } from 'lucide-react';
+import { CircleCheck, Mail, Send } from 'lucide-react';
 import { TextField } from '@/components/form-field';
 import TextLink from '@/components/text-link';
 import { Alert, AlertDescription } from '@/components/ui/alert';
@@ -44,7 +44,7 @@ export default function ForgotPassword({ status }: { status?: string }) {
                             disabled={processing}
                             data-test="email-password-reset-link-button"
                         >
-                            {processing && <Spinner />}
+                            {processing ? <Spinner /> : <Send />}
                             Kirim link reset
                         </Button>
                     </FieldGroup>

@@ -1,5 +1,5 @@
 import { router, useForm, usePage } from '@inertiajs/react';
-import { Mail, Phone } from 'lucide-react';
+import { Mail, Phone, RotateCcw, Save, X } from 'lucide-react';
 import { useState } from 'react';
 import type { FormEvent } from 'react';
 import { FileUpload } from '@/components/file-upload';
@@ -131,7 +131,7 @@ function SettingForm({ setting }: { setting: Setting }) {
                                     variant="secondary"
                                     disabled={isResetting || form.processing}
                                 >
-                                    {isResetting && <Spinner />}
+                                    {isResetting ? <Spinner /> : <RotateCcw />}
                                     Kembali ke default
                                 </Button>
                             </AlertDialogTrigger>
@@ -147,7 +147,9 @@ function SettingForm({ setting }: { setting: Setting }) {
                                     </AlertDialogDescription>
                                 </AlertDialogHeader>
                                 <AlertDialogFooter>
-                                    <AlertDialogCancel>Batal</AlertDialogCancel>
+                                    <AlertDialogCancel>
+                                        <X /> Batal
+                                    </AlertDialogCancel>
                                     <AlertDialogAction
                                         variant="destructive"
                                         onClick={() =>
@@ -160,13 +162,13 @@ function SettingForm({ setting }: { setting: Setting }) {
                                             })
                                         }
                                     >
-                                        Kembalikan
+                                        <RotateCcw /> Kembalikan
                                     </AlertDialogAction>
                                 </AlertDialogFooter>
                             </AlertDialogContent>
                         </AlertDialog>
                         <Button type="submit" disabled={form.processing}>
-                            {form.processing && <Spinner />}
+                            {form.processing ? <Spinner /> : <Save />}
                             Simpan perubahan
                         </Button>
                     </>

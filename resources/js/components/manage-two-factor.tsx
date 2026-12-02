@@ -1,5 +1,5 @@
 import { Form } from '@inertiajs/react';
-import { ShieldCheck } from 'lucide-react';
+import { ShieldCheck, ShieldOff } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import TwoFactorRecoveryCodes from '@/components/two-factor-recovery-codes';
 import TwoFactorSetupModal from '@/components/two-factor-setup-modal';
@@ -65,7 +65,7 @@ export default function ManageTwoFactor(props: Props) {
                                     type="submit"
                                     disabled={processing}
                                 >
-                                    {processing && <Spinner />}
+                                    {processing ? <Spinner /> : <ShieldOff />}
                                     Nonaktifkan
                                 </Button>
                             )}
@@ -98,7 +98,11 @@ export default function ManageTwoFactor(props: Props) {
                             >
                                 {({ processing }) => (
                                     <Button type="submit" disabled={processing}>
-                                        {processing && <Spinner />}
+                                        {processing ? (
+                                            <Spinner />
+                                        ) : (
+                                            <ShieldCheck />
+                                        )}
                                         Aktifkan
                                     </Button>
                                 )}

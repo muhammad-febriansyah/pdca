@@ -1,4 +1,4 @@
-import { KeyRound, Trash2 } from 'lucide-react';
+import { KeyRound, Trash2, X } from 'lucide-react';
 import { useState } from 'react';
 import { Button } from '@/components/ui/button';
 import {
@@ -59,13 +59,8 @@ export default function PasskeyItem({ passkey, onDelete }: Props) {
 
             <Dialog>
                 <DialogTrigger asChild>
-                    <Button
-                        variant="ghost"
-                        size="sm"
-                        className="text-destructive hover:bg-destructive/10 hover:text-destructive"
-                    >
-                        <Trash2 className="h-4 w-4" />
-                        <span className="sr-only">Hapus</span>
+                    <Button variant="destructive" size="sm">
+                        <Trash2 /> Hapus
                     </Button>
                 </DialogTrigger>
                 <DialogContent>
@@ -76,14 +71,16 @@ export default function PasskeyItem({ passkey, onDelete }: Props) {
                     </DialogDescription>
                     <DialogFooter className="gap-2">
                         <DialogClose asChild>
-                            <Button variant="secondary">Batal</Button>
+                            <Button variant="secondary">
+                                <X /> Batal
+                            </Button>
                         </DialogClose>
                         <Button
                             variant="destructive"
                             onClick={handleDelete}
                             disabled={isDeleting}
                         >
-                            {isDeleting && <Spinner />}
+                            {isDeleting ? <Spinner /> : <Trash2 />}
                             Hapus passkey
                         </Button>
                     </DialogFooter>

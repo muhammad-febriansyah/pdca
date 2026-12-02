@@ -1,5 +1,5 @@
 import { Form } from '@inertiajs/react';
-import { Lock } from 'lucide-react';
+import { Lock, Save } from 'lucide-react';
 import SecurityController from '@/actions/App/Http/Controllers/Settings/SecurityController';
 import { PasswordField } from '@/components/form-field';
 import ManagePasskeys from '@/components/manage-passkeys';
@@ -93,7 +93,7 @@ export default function Security(props: Props) {
                                     disabled={processing}
                                     data-test="update-password-button"
                                 >
-                                    {processing && <Spinner />}
+                                    {processing ? <Spinner /> : <Save />}
                                     Simpan password
                                 </Button>
                             </FieldGroup>

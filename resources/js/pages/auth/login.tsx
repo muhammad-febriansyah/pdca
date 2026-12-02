@@ -1,5 +1,5 @@
 import { Form, Head } from '@inertiajs/react';
-import { CircleAlert, CircleCheck, Lock, Mail } from 'lucide-react';
+import { CircleAlert, CircleCheck, Lock, LogIn, Mail } from 'lucide-react';
 import { PasswordField, TextField } from '@/components/form-field';
 import PasskeyVerify from '@/components/passkey-verify';
 import TextLink from '@/components/text-link';
@@ -103,7 +103,7 @@ export default function Login({ status, canResetPassword }: Props) {
                             disabled={processing || retryIn > 0}
                             data-test="login-button"
                         >
-                            {processing && <Spinner />}
+                            {processing ? <Spinner /> : <LogIn />}
                             Masuk
                         </Button>
                         <PasskeyVerify disabled={processing} />

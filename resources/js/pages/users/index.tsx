@@ -1,13 +1,14 @@
 import { Deferred, router, useForm, usePage } from '@inertiajs/react';
 import {
-    CircleCheck,
-    Ellipsis,
     Lock,
     Mail,
     Pencil,
     Plus,
+    Save,
+    UserCheck,
     UserRound,
     UserX,
+    X,
 } from 'lucide-react';
 import { useState } from 'react';
 import type { FormEvent } from 'react';
@@ -41,13 +42,6 @@ import {
     DialogHeader,
     DialogTitle,
 } from '@/components/ui/dialog';
-import {
-    DropdownMenu,
-    DropdownMenuContent,
-    DropdownMenuGroup,
-    DropdownMenuItem,
-    DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu';
 import { FieldGroup } from '@/components/ui/field';
 import { Spinner } from '@/components/ui/spinner';
 import { UserAvatar } from '@/components/user-avatar';
@@ -140,13 +134,16 @@ export default function Users({ users, filters }: Props) {
                         </AlertDialogDescription>
                     </AlertDialogHeader>
                     <AlertDialogFooter>
-                        <AlertDialogCancel>Batal</AlertDialogCancel>
+                        <AlertDialogCancel>
+                            <X /> Batal
+                        </AlertDialogCancel>
                         <AlertDialogAction
                             variant={
                                 toggling?.isActive ? 'destructive' : 'default'
                             }
                             onClick={() => toggling && toggle(toggling)}
                         >
+                            {toggling?.isActive ? <UserX /> : <UserCheck />}
                             {toggling?.isActive ? 'Nonaktifkan' : 'Aktifkan'}
                         </AlertDialogAction>
                     </AlertDialogFooter>
@@ -230,41 +227,33 @@ function UserTable({
             header: 'Aksi',
             align: 'right',
             cell: (user) => (
-                <DropdownMenu>
-                    <DropdownMenuTrigger asChild>
-                        <Button
-                            variant="ghost"
-                            size="icon"
-                            aria-label={`Aksi untuk ${user.name}`}
-                        >
-                            <Ellipsis />
-                        </Button>
-                    </DropdownMenuTrigger>
-                    <DropdownMenuContent align="end">
-                        <DropdownMenuGroup>
-                            <DropdownMenuItem onSelect={() => onEdit(user)}>
-                                <Pencil /> Ubah
-                            </DropdownMenuItem>
-                            {user.id !== auth.user.id && (
-                                <DropdownMenuItem
-                                    variant={
-                                        user.isActive
-                                            ? 'destructive'
-                                            : 'default'
-                                    }
-                                    onSelect={() => onToggle(user)}
-                                >
-                                    {user.isActive ? (
-                                        <UserX />
-                                    ) : (
-                                        <CircleCheck />
-                                    )}
-                                    {user.isActive ? 'Nonaktifkan' : 'Aktifkan'}
-                                </DropdownMenuItem>
-                            )}
-                        </DropdownMenuGroup>
-                    </DropdownMenuContent>
-                </DropdownMenu>
+                <span className="flex justify-end gap-2">
+                    <Button
+                        variant="success"
+                        size="sm"
+                        onClick={() => onEdit(user)}
+                    >
+                        <Pencil /> Ubah
+                    </Button>
+                    {user.id !== auth.user.id &&
+                        (user.isActive ? (
+                            <Button
+                                variant="destructive"
+                                size="sm"
+                                onClick={() => onToggle(user)}
+                            >
+                                <UserX /> Nonaktifkan
+                            </Button>
+                        ) : (
+                            <Button
+                                variant="outline"
+                                size="sm"
+                                onClick={() => onToggle(user)}
+                            >
+                                <UserCheck /> Aktifkan
+                            </Button>
+                        ))}
+                </span>
             ),
         },
     ];
@@ -456,10 +445,16 @@ function UserDialog({
                             variant="secondary"
                             onClick={onClose}
                         >
-                            Batal
+                            <X /> Batal
                         </Button>
                         <Button type="submit" disabled={form.processing}>
-                            {form.processing && <Spinner />}
+                            {form.processing ? (
+                                <Spinner />
+                            ) : user ? (
+                                <Save />
+                            ) : (
+                                <Plus />
+                            )}
                             {user ? 'Simpan perubahan' : 'Tambah user'}
                         </Button>
                     </DialogFooter>

@@ -18,8 +18,10 @@ import {
     ArrowUp,
     ChevronLeft,
     ChevronRight,
+    ChevronsLeft,
     ChevronsUpDown,
     Columns3,
+    FilterX,
     Search,
     SearchX,
     X,
@@ -306,7 +308,7 @@ export function DataTable<T extends object>(props: Props<T>) {
                         className="h-6 px-1 text-xs"
                         onClick={onClearFilters}
                     >
-                        Hapus semua
+                        <X /> Hapus semua
                     </Button>
                 </div>
             )}
@@ -322,7 +324,7 @@ export function DataTable<T extends object>(props: Props<T>) {
                             size="sm"
                             onClick={() => goTo(1)}
                         >
-                            Ke halaman pertama
+                            <ChevronsLeft /> Ke halaman pertama
                         </Button>
                     }
                 />
@@ -347,7 +349,7 @@ export function DataTable<T extends object>(props: Props<T>) {
                                 size="sm"
                                 onClick={onClearFilters}
                             >
-                                Hapus filter
+                                <FilterX /> Hapus filter
                             </Button>
                         ) : (
                             empty?.action

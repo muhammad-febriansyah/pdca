@@ -1,5 +1,5 @@
 import { Form, Head } from '@inertiajs/react';
-import { Lock, Mail } from 'lucide-react';
+import { Lock, Mail, Save } from 'lucide-react';
 import { PasswordField, TextField } from '@/components/form-field';
 import { Button } from '@/components/ui/button';
 import { FieldGroup } from '@/components/ui/field';
@@ -71,7 +71,7 @@ export default function ResetPassword({ token, email, passwordRules }: Props) {
                             disabled={processing}
                             data-test="reset-password-button"
                         >
-                            {processing && <Spinner />}
+                            {processing ? <Spinner /> : <Save />}
                             Simpan password
                         </Button>
                     </FieldGroup>

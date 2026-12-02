@@ -1,5 +1,13 @@
 import { router, useForm } from '@inertiajs/react';
-import { CircleCheck, Pencil, Plus, Trash2, TriangleAlert } from 'lucide-react';
+import {
+    CircleCheck,
+    Pencil,
+    Plus,
+    Save,
+    Trash2,
+    TriangleAlert,
+    X,
+} from 'lucide-react';
 import { useState } from 'react';
 import type { FormEvent } from 'react';
 import { ColorPicker } from '@/components/color-picker';
@@ -212,7 +220,9 @@ export default function LobMappings({ tab, unmapped, lobs, mappings }: Props) {
                         </AlertDialogDescription>
                     </AlertDialogHeader>
                     <AlertDialogFooter>
-                        <AlertDialogCancel>Batal</AlertDialogCancel>
+                        <AlertDialogCancel>
+                            <X /> Batal
+                        </AlertDialogCancel>
                         <AlertDialogAction
                             variant="destructive"
                             onClick={() =>
@@ -222,7 +232,7 @@ export default function LobMappings({ tab, unmapped, lobs, mappings }: Props) {
                                 })
                             }
                         >
-                            Hapus LOB
+                            <Trash2 /> Hapus LOB
                         </AlertDialogAction>
                     </AlertDialogFooter>
                 </AlertDialogContent>
@@ -315,7 +325,7 @@ function UnmappedTable({
                     disabled={!choices[item.name] || saving !== null}
                     onClick={() => save(item)}
                 >
-                    {saving === item.name && <Spinner />}
+                    {saving === item.name ? <Spinner /> : <Save />}
                     Simpan
                 </Button>
             ),
@@ -445,7 +455,7 @@ function MappingTable({
             align: 'right',
             cell: (item) => (
                 <Button
-                    variant="outline"
+                    variant="success"
                     size="sm"
                     onClick={() => onEdit(item)}
                 >
@@ -572,16 +582,15 @@ function LobTable({
             cell: (lob) => (
                 <span className="flex justify-end gap-2">
                     <Button
-                        variant="outline"
+                        variant="success"
                         size="sm"
                         onClick={() => onEdit(lob)}
                     >
                         <Pencil /> Ubah
                     </Button>
                     <Button
-                        variant="ghost"
-                        size="icon"
-                        className="size-9"
+                        variant="destructive"
+                        size="sm"
                         aria-label={`Hapus ${lob.name}`}
                         title={
                             lob.mappings_count > 0
@@ -591,7 +600,7 @@ function LobTable({
                         disabled={lob.mappings_count > 0}
                         onClick={() => onDelete(lob)}
                     >
-                        <Trash2 />
+                        <Trash2 /> Hapus
                     </Button>
                 </span>
             ),
@@ -756,10 +765,16 @@ function LobDialog({
                             variant="secondary"
                             onClick={onClose}
                         >
-                            Batal
+                            <X /> Batal
                         </Button>
                         <Button type="submit" disabled={form.processing}>
-                            {form.processing && <Spinner />}
+                            {form.processing ? (
+                                <Spinner />
+                            ) : lob ? (
+                                <Save />
+                            ) : (
+                                <Plus />
+                            )}
                             {lob ? 'Simpan perubahan' : 'Tambah LOB'}
                         </Button>
                     </DialogFooter>
@@ -824,10 +839,10 @@ function MappingDialog({
                             variant="secondary"
                             onClick={onClose}
                         >
-                            Batal
+                            <X /> Batal
                         </Button>
                         <Button type="submit" disabled={form.processing}>
-                            {form.processing && <Spinner />}
+                            {form.processing ? <Spinner /> : <Save />}
                             Simpan perubahan
                         </Button>
                     </DialogFooter>

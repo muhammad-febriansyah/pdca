@@ -1,3 +1,4 @@
+import { Plus, Save, X } from 'lucide-react';
 import { usePasskeyRegister } from '@laravel/passkeys/react';
 import { useState } from 'react';
 import InputError from '@/components/input-error';
@@ -68,7 +69,7 @@ export default function PasskeyRegistration({ onSuccess }: Props) {
     if (!showForm) {
         return (
             <Button variant="outline" onClick={() => setShowForm(true)}>
-                Tambah passkey
+                <Plus /> Tambah passkey
             </Button>
         );
     }
@@ -100,11 +101,11 @@ export default function PasskeyRegistration({ onSuccess }: Props) {
 
             <div className="flex gap-2">
                 <Button type="submit" disabled={isLoading || !name.trim()}>
-                    {isLoading && <Spinner />}
+                    {isLoading ? <Spinner /> : <Save />}
                     Simpan passkey
                 </Button>
                 <Button type="button" variant="ghost" onClick={handleCancel}>
-                    Batal
+                    <X /> Batal
                 </Button>
             </div>
         </form>

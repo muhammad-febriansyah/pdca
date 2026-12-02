@@ -1,5 +1,5 @@
 import { Link } from '@inertiajs/react';
-import { Inbox } from 'lucide-react';
+import { Inbox, Upload } from 'lucide-react';
 import { EmptyState } from '@/components/empty-state';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
@@ -14,7 +14,9 @@ export function NoDataCard() {
                 description="Import file Excel untuk mengisi dashboard."
                 action={
                     <Button asChild>
-                        <Link href={imports()}>Import data</Link>
+                        <Link href={imports()}>
+                            <Upload /> Import data
+                        </Link>
                     </Button>
                 }
             />

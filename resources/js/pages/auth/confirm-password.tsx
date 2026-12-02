@@ -1,5 +1,5 @@
 import { Form, Head } from '@inertiajs/react';
-import { Lock } from 'lucide-react';
+import { Lock, ShieldCheck } from 'lucide-react';
 import {
     index as confirmOptions,
     store as confirmStore,
@@ -43,7 +43,7 @@ export default function ConfirmPassword() {
                             disabled={processing}
                             data-test="confirm-password-button"
                         >
-                            {processing && <Spinner />}
+                            {processing ? <Spinner /> : <ShieldCheck />}
                             Konfirmasi
                         </Button>
                         <PasskeyVerify

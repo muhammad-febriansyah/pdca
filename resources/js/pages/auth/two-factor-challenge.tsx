@@ -1,6 +1,6 @@
 import { Form, Head, setLayoutProps } from '@inertiajs/react';
 import { REGEXP_ONLY_DIGITS } from 'input-otp';
-import { KeyRound } from 'lucide-react';
+import { KeyRound, ShieldCheck, Smartphone } from 'lucide-react';
 import { useState } from 'react';
 import { FormField, TextField } from '@/components/form-field';
 import { Button } from '@/components/ui/button';
@@ -89,7 +89,7 @@ export default function TwoFactorChallenge() {
                             </FormField>
                         )}
                         <Button type="submit" size="lg" disabled={processing}>
-                            {processing && <Spinner />}
+                            {processing ? <Spinner /> : <ShieldCheck />}
                             Verifikasi
                         </Button>
                         <Button
@@ -101,6 +101,7 @@ export default function TwoFactorChallenge() {
                                 setCode('');
                             }}
                         >
+                            {usesRecoveryCode ? <Smartphone /> : <KeyRound />}
                             {usesRecoveryCode
                                 ? 'Pakai kode autentikator'
                                 : 'Pakai kode pemulihan'}

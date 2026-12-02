@@ -1,5 +1,5 @@
 import { Deferred, router, useForm, usePoll } from '@inertiajs/react';
-import { Info } from 'lucide-react';
+import { FileText, Info, Upload, X } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import { DataTable } from '@/components/data-table';
@@ -165,18 +165,18 @@ function UploadForm() {
                             variant="secondary"
                             onClick={() => form.cancel()}
                         >
-                            Batal upload
+                            <X /> Batal upload
                         </Button>
                     ) : (
                         <Button
                             variant="secondary"
                             onClick={() => form.reset()}
                         >
-                            Batal
+                            <X /> Batal
                         </Button>
                     )}
                     <Button onClick={submit} disabled={form.processing}>
-                        {form.processing && <Spinner />}
+                        {form.processing ? <Spinner /> : <Upload />}
                         Import data
                     </Button>
                 </div>
@@ -351,7 +351,7 @@ function History({
                         disabled={loadingId === row.id}
                         onClick={() => openReport(row.id)}
                     >
-                        {loadingId === row.id && <Spinner />}
+                        {loadingId === row.id ? <Spinner /> : <FileText />}
                         {row.status === 'failed'
                             ? 'Lihat error'
                             : `${row.issueCount} catatan`}
